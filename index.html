@@ -40,6 +40,17 @@
   }
   .icon-btn:hover{background:rgba(255,255,255,.38);}
 
+  .fc-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:14px;}
+  .fc-card{background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:12px 14px;}
+  .fc-card .l{font-size:.72em; text-transform:uppercase; letter-spacing:.05em; color:var(--dim);}
+  .fc-card .v{font-size:1.5em; font-weight:700; margin-top:2px;}
+  .fc-card .s{font-size:.76em; color:var(--dim); margin-top:2px;}
+  .fc-sub{font-size:.8em; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:18px 0 6px;}
+  .fc-table{width:100%; border-collapse:collapse; font-size:.85em;}
+  .fc-table th,.fc-table td{padding:6px 8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top;}
+  .fc-table th{font-size:.72em; text-transform:uppercase; letter-spacing:.04em; color:var(--dim);}
+  .fc-list{margin:4px 0 0 18px; font-size:.84em; line-height:1.6; color:var(--text);}
+  .fc-note{font-size:.78em; color:var(--dim); margin-top:6px;}
   .status-line{font-size:.75em; color:var(--dim2); margin:-4px 0 12px 2px; display:flex; gap:14px; flex-wrap:wrap; align-items:center;}
   /* Self-Pursue tab. Colors come from the shared variables / translucent tints, so it follows the
      rest of the dashboard; the board and tables scroll sideways on narrow screens. */
@@ -391,6 +402,7 @@
   <!-- DASHBOARD (new home) -->
   <section class="tab-content active" id="tab-dash">
     <div class="grid" id="dash-money"></div>
+    <div class="panel" id="forecast-panel"></div>
     <div class="panel">
       <h2>Stuff <span class="tag" id="dash-queue-tag"></span></h2>
       <div id="dash-queue"></div>
@@ -1986,6 +1998,84 @@ function categorize(rec){
   return 'open';
 }
 
+/* ============================== FORECAST (Monte Carlo model, hard-coded) ==============================
+   Numbers from the independent cohort / Monte Carlo model run on 28 Nov 2026 (audit bundle trucknarc_model_audit_v2).
+   Update this ONE object when the model is re-run; the Forecast panel, the Estimated Grand Total calibration and the
+   "cash by year" chart on the Stats tab all read from it. All $ are my payout share. */
+const FORECAST_2026_11_28 = {
+  asOf: '2026-11-28', asOfLabel: '28 Nov 2026',
+  lifetime:  { p50: 603000, p10: 510000, p90: 648000 },        // probability-weighted across scenarios
+  paid:      { amount: 99700, n: 918 },
+  requested: { amount: 49200, n: 416, paidShare: 0.98 },
+  remaining: { p50: 503000, p10: 404000, p90: 549000 },         // still to come, incl. requested
+  earlierEstimate: 733000,                                      // the per-row grand formula before calibration
+  // cash by calendar year: median, P10-P90 (probability-weighted). Medians don't add to the total median.
+  cashByYear: [
+    { year: 2026, label: '2026 (Dec)', p50: 4000,   p10: 0,     p90: 11000 },
+    { year: 2027, label: '2027',       p50: 70000,  p10: 63000, p90: 103000 },
+    { year: 2028, label: '2028',       p50: 121000, p10: 45000, p90: 232000 },
+    { year: 2029, label: '2029',       p50: 141000, p10: 92000, p90: 172000 },
+    { year: 2030, label: '2030',       p50: 80000,  p10: 33000, p90: 120000 },
+    { year: 2031, label: '2031',       p50: 30000,  p10: 9000,  p90: 82000 },
+    { year: 2032, label: '2032',       p50: 10000,  p10: 2000,  p90: 36000 },
+  ],
+  after2032: 9000,
+  laterShare: 0.29,                                             // share of what's left arriving in 2030 or later
+  scenarios: [
+    { name: 'Base',           p50: 607000, weight: 0.45, note: 'DEP clears 0.65 months of review backlog per month; payout delay grows slowly' },
+    { name: 'Slowdown',       p50: 607000, weight: 0.25, note: 'same total, cash shifts later (2028 median only $59k)' },
+    { name: 'Program change', p50: 419000, weight: 0.10, note: 'more disqualifications, no tier escalation, 15% of the pool never reviewed' },
+    { name: 'Worse mix',      p50: 583000, weight: 0.10, note: 'flagged tiers honored 50%, fewer on-time payers, weaker collection' },
+    { name: 'Optimistic',     p50: 643000, weight: 0.10, note: 'DEP speeds up, flagged tiers almost always honored' },
+  ],
+  // where the remaining value sits (Base scenario, mean)
+  valueSits: [
+    { label: 'Unreviewed 2026 filings (4,465)', value: 396000 },
+    { label: 'Requested (416)', value: 49000 },
+    { label: 'Defaults, could still be collected (390)', value: 22000 },
+    { label: 'Pending summonses (296, incl. 76 reopened defaults with 2027 hearings)', value: 19000 },
+    { label: 'Self-pursue at 50% (64 open, hearings Dec 21-30 2026)', value: 19000 },
+    { label: 'Heard, not yet requested (49)', value: 2000 },
+  ],
+  // change to remaining value if...
+  drivers: [
+    { label: '15% of unreviewed filings never get reviewed', delta: -61000 },
+    { label: 'DEP charges no 2nd/3rd offenses', delta: -38000 },
+    { label: 'Disqualification rate doubles', delta: -29000 },
+    { label: 'Default collection 20% lower', delta: -24000 },
+    { label: 'Default collection 20% higher', delta: 26000 },
+    { label: 'Flagged tiers always honored', delta: 17000 },
+    { label: 'Oct-Nov 2026 filings get 2nd/3rd flags like Feb-Aug', delta: 8000 },
+    { label: 'Review or payout speed (moves timing only)', delta: 3000, approx: 'under' },
+  ],
+  pipeline: [
+    'DEP review backlog: issuing tickets for 20 Aug 2025 violations now (15.3 months behind), up from 14.8 months on 29 Sept 2026. Still growing.',
+    'Expected hearing dates: Feb 2026 filings ~Sept 2027; Nov 2026 filings ~Dec 2028.',
+    'DEP payout delay (request to paid to me): ~2.8 months for Q3 2025 requests, ~7.6-7.75 months now.',
+    'Disqualification rate: 6.5% of reviewed filings.',
+    'My payout = 25% x min(penalty, amount NYC collected); this matches 923 of 927 paid rows.',
+    '2026 offense flags in my descriptions: 77% 1st / 6% 2nd / 16% 3rd+ (Oct-Nov 2026 filings have no flags yet).',
+  ],
+  // value of ONE 1st-offense filing by the company's citywide payment history
+  perFiling: [
+    { label: 'Reliable payer (80%+ of past tickets paid)', value: 110, mix: 0.42 },
+    { label: 'No history', value: 75, mix: 0.31 },
+    { label: 'Mixed payer', value: 70, mix: 0.17 },
+    { label: 'Chronic non-payer (under 30% paid)', value: 16, mix: 0.10 },
+  ],
+  // Calibration of the per-row grand formula to this model (see forecastUnresolvedScale): the model's still-to-come P50 minus
+  // the requested and NYC-paid-unclaimed means, vs what the per-row formula said for the same unresolved rows
+  // (defaulted + scheduled + open) at that moment ($36,851 + $13,270 + $534,228).
+  calibration: { remainingP50: 503195, requestedMean: 49145, nycPaidUnclaimed: 400, appUnresolvedBefore: 584348.65 },
+};
+// Multiplier applied to defaulted / scheduled / open rows in expectedPayoutFor so the Estimated Grand Total lands on the model's
+// probability-weighted P50 (~$603k) instead of the per-row formula's $733k. Rows keep their relative order (offense tier, age,
+// company); only the level moves. Paid, requested and NYC-paid-unclaimed rows stay at face value.
+function forecastUnresolvedScale(){
+  const c = FORECAST_2026_11_28.calibration;
+  return (c.remainingP50 - c.requestedMean - c.nycPaidUnclaimed) / c.appUnresolvedBefore;
+}
+
 /* Expected payout for a record — the grand formula, per row. */
 function expectedPayoutFor(rec){
   const cat = categorize(rec);
@@ -1993,15 +2083,16 @@ function expectedPayoutFor(rec){
   if(cat === 'paid') return rec.paidToMe || rec.payout || payoutFor(rec);
   const base = (cat === 'open' || cat === 'scheduled') ? openBasePayout(rec) : payoutFor(rec);
   if(cat === 'requested' || cat === 'pifUnclaimed') return base;
-  if(cat === 'defaulted') return base * defaultCollectionFor(rec);
+  const FS = forecastUnresolvedScale();
+  if(cat === 'defaulted') return base * defaultCollectionFor(rec) * FS;
   // Build the survival model first, like the open branch below does: reading SURV while it's null
   // silently used the 0.85 fallback for any scheduled row evaluated before the first open row, so
   // the total depended on row order right after SURV was reset (a ~$2 wobble on ~$580k).
-  if(cat === 'scheduled'){ if(!SURV) buildSurvival(); return base * SURV.Q; }
+  if(cat === 'scheduled'){ if(!SURV) buildSurvival(); return base * SURV.Q * FS; }
   const inc = incidentDateOf(rec);
   const age = inc ? (Date.now() - inc.getTime()) / 86400000 : 9999;
   if(!SURV) buildSurvival();
-  return base * SURV.Q * survivalT(age);
+  return base * SURV.Q * survivalT(age) * FS;
 }
 
 /* Console-auditable breakdown of the Estimated Grand Total. */
@@ -2021,7 +2112,8 @@ function egtBreakdownText(){
   const L = {paid:'Paid', requested:'Requested', pifUnclaimed:'PIF unclaimed', defaulted:'Defaulted ×age-curve', scheduled:'Scheduled ×Q', open:'Open ×Q×T'};
   const lines = Object.keys(L).map(k => L[k] + ': ' + b[k].n + ' rows = ' + money(b[k].ev));
   const survLine = 'Q=' + (SURV.Q*100).toFixed(1) + '% · W=' + (SURV.W==null?'n/a':(SURV.W*100).toFixed(1)+'%') + ' · warp=×' + SURV.warp.toFixed(2) + ' · resolved=' + SURV.resolvedN + (SURV.dflt ? ' · default pays eventually ' + (SURV.dflt.Finf*100).toFixed(0) + '% (n=' + SURV.dflt.n + ')' : '');
-  return lines.join(' · ') + '\n' + survLine;
+  const calLine = 'Forecast calibration ×' + forecastUnresolvedScale().toFixed(3) + ' on defaulted/scheduled/open rows (Monte Carlo model of ' + FORECAST_2026_11_28.asOfLabel + ': lifetime P50 ' + fcK(FORECAST_2026_11_28.lifetime.p50) + ', still to come P50 ' + fcK(FORECAST_2026_11_28.remaining.p50) + ')';
+  return lines.join(' · ') + '\n' + survLine + '\n' + calLine;
 }
 /* Incident-time basis: the From clip timestamp is when the violation actually HAPPENED.
    All calendar/stats date math uses this, falling back to submission date for old rows. */
@@ -4148,6 +4240,16 @@ function estimatedAnnualIncome(){
 function renderStatsAnnualIncome(){
   const el = document.getElementById('stats-annual');
   if(!el) return;
+  const F = FORECAST_2026_11_28;
+  if(new Date().getFullYear() === F.cashByYear[0].year){
+    // Same years as the Forecast panel: this year = received so far + the model's December median; later years = the model's median.
+    const recv = appData.merged.reduce((t, r) => { const d = r._rowType === 'paid' ? parseDate(r.paidDate) : null; return t + (d && d.getFullYear() === F.cashByYear[0].year ? receivedFor(r) : 0); }, 0);
+    const rows = F.cashByYear.map((c, i) => ({ y: c.year, total: c.p50 + (i === 0 ? recv : 0), text: i === 0 ? `${money(recv + c.p50)} (${money(recv)} received + ${fcK(c.p50)} model median)` : `${fcK(c.p50)} median (${fcK(c.p10)} – ${fcK(c.p90)})`, i }));
+    const mx = Math.max(1, ...rows.map(r => r.total));
+    el.innerHTML = rows.map(r => hbar(String(r.y), r.total, mx, r.text, r.i === 0 ? 'var(--success)' : 'var(--blue)')).join('') +
+      `<p class="note">Monte Carlo model as of ${esc(F.asOfLabel)} (medians, so the years don't add to the total) · about ${fcK(F.after2032)} more after ${F.cashByYear[F.cashByYear.length - 1].year}. Not a guarantee.</p>`;
+    return;
+  }
   const { years, buckets, beyond, undated } = estimatedAnnualIncome();
   const totals = years.map(y => buckets[y].realized + buckets[y].projected);
   const max = Math.max(1, ...totals);
@@ -4997,6 +5099,61 @@ function marketShare(){
   return { mine, citywide, pct: mine / citywide * 100, latest: maxThisYear };
 }
 
+/* ============================== RENDER: FORECAST ============================== */
+function fcK(n){ const a = Math.abs(n); return (n < 0 ? '-' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1000 ? Math.round(a / 1000) + 'k' : Math.round(a)); }
+function fcRangeText(o){ return fcK(o.p50) + ' (' + fcK(o.p10) + ' – ' + fcK(o.p90) + ')'; }
+// Cash-by-year chart: dot = median, whisker = P10-P90.
+function forecastChartSVG(F){
+  const rows = F.cashByYear, W = 640, H = 250, L = 46, R = 12, T = 12, B = 34;
+  const maxV = Math.max(...rows.map(r => r.p90)) * 1.08, band = (W - L - R) / rows.length;
+  const y = v => T + (H - T - B) * (1 - v / maxV), ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * maxV);
+  let g = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--dim2)">${fcK(v)}</text>`).join('');
+  rows.forEach((r, i) => {
+    const cx = L + band * (i + 0.5);
+    g += `<line x1="${cx}" x2="${cx}" y1="${y(r.p90)}" y2="${y(r.p10)}" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+      <circle cx="${cx}" cy="${y(r.p50)}" r="6" fill="var(--orange2)" stroke="var(--panel)" stroke-width="2"><title>${r.label}: median ${fcK(r.p50)}, P10 ${fcK(r.p10)} – P90 ${fcK(r.p90)}</title></circle>
+      <text x="${cx}" y="${y(r.p50) - 11}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">${fcK(r.p50)}</text>
+      <text x="${cx}" y="${H - 14}" text-anchor="middle" font-size="11" fill="var(--dim)">${esc(r.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; max-width:760px; height:auto; display:block;" role="img" aria-label="Expected cash by calendar year: median with P10 to P90 range">${g}</svg>`;
+}
+function renderForecast(){
+  const el = document.getElementById('forecast-panel'); if(!el) return;
+  const F = FORECAST_2026_11_28;
+  const lowerBy = F.earlierEstimate - F.lifetime.p50;
+  const card = (l, v, sub) => `<div class="fc-card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const maxSit = Math.max(...F.valueSits.map(x => x.value)), maxDrv = Math.max(...F.drivers.map(x => Math.abs(x.delta)));
+  const drivers = F.drivers.slice().sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  el.innerHTML = `
+    <h2>Forecast <span class="tag">as of ${esc(F.asOfLabel)}</span></h2>
+    <p class="desc">A Monte Carlo model (cohort outcomes, DEP review backlog, payout delay, tier flags, company payment history), not a guarantee. All dollars are your payout share.</p>
+    <div class="fc-grid">
+      ${card('Lifetime total (P50)', '<span style="color:var(--orange2)">' + fcK(F.lifetime.p50) + '</span>', 'P10 ' + fcK(F.lifetime.p10) + ' – P90 ' + fcK(F.lifetime.p90) + ' · probability-weighted across scenarios')}
+      ${card('Already paid to me', '<span style="color:var(--success)">' + fcK(F.paid.amount) + '</span>', F.paid.n.toLocaleString() + ' tickets')}
+      ${card('Requested, awaiting DEP', fcK(F.requested.amount), F.requested.n + ' tickets · expect ~' + Math.round(F.requested.paidShare * 100) + '% to be paid')}
+      ${card('Still to come (incl. requested)', '<span style="color:var(--blue2)">' + fcK(F.remaining.p50) + '</span>', 'P10 ' + fcK(F.remaining.p10) + ' – P90 ' + fcK(F.remaining.p90))}
+      ${card('vs my earlier estimate', fcK(F.earlierEstimate), 'this model is ~' + fcK(lowerBy) + ' (' + Math.round(100 * lowerBy / F.earlierEstimate) + '%) lower')}
+    </div>
+    <div class="fc-sub">Cash by calendar year · dot = median, whisker = P10 – P90</div>
+    ${forecastChartSVG(F)}
+    <div class="fc-note">After ${F.cashByYear[F.cashByYear.length - 1].year}: ~${fcK(F.after2032)}. The per-year medians don't add up to the total median. About ${Math.round(F.laterShare * 100)}% of what's left arrives in 2030 or later. Nothing from the 2026 filings is cash this year.</div>
+    <div class="fc-sub">Scenarios</div>
+    <div class="table-wrap"><table class="fc-table"><thead><tr><th>Scenario</th><th>Weight</th><th>Lifetime P50</th><th>What happens</th></tr></thead><tbody>
+      ${F.scenarios.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${Math.round(x.weight * 100)}%</td><td>${fcK(x.p50)}</td><td>${esc(x.note)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="fc-sub">What drives it · change to remaining value if…</div>
+    ${drivers.map(d => hbar(d.label, Math.abs(d.delta), maxDrv, (d.approx === 'under' ? 'under ' : '') + (d.delta < 0 ? '−' : '+') + fcK(Math.abs(d.delta)).replace('$', '$'), d.delta < 0 ? 'var(--danger)' : 'var(--success)')).join('')}
+    <div class="fc-sub">Where the remaining value sits · base scenario, mean</div>
+    ${F.valueSits.map(x => hbar(x.label, x.value, maxSit, fcK(x.value), 'var(--blue)')).join('')}
+    <div class="fc-sub">Value of one 1st-offense filing · by the company's citywide payment history</div>
+    <div class="table-wrap"><table class="fc-table"><thead><tr><th>Company type</th><th>Value per filing</th><th>Share of my unreviewed 2026 filings</th></tr></thead><tbody>
+      ${F.perFiling.map(x => `<tr><td>${esc(x.label)}</td><td>~$${x.value}</td><td>${Math.round(x.mix * 100)}%</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="fc-sub">Pipeline facts</div>
+    <ul class="fc-list">${F.pipeline.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    <div class="fc-note">The Estimated Grand Total, Realistically Coming and the Calendar / Stats estimates use the per-row formula scaled ×${forecastUnresolvedScale().toFixed(2)} on unresolved rows so they land on this model. Numbers live in <code>FORECAST_2026_11_28</code> in the page source.</div>`;
+}
+
 function renderDashboard(){
   const all = appData.merged;
   const now = Date.now();
@@ -5020,8 +5177,8 @@ function renderDashboard(){
     <div class="stat-card"><div class="label">Received To Date</div><div class="value success">${money(received)}</div>
       <div class="sub">${money(thisMo)} this month${delta===null?'':` · ${delta>=0?'▲':'▼'} ${Math.abs(delta).toFixed(0)}% vs last`}</div></div>
     <div class="stat-card"><div class="label">Requested</div><div class="value orange">${money(requested)}</div><div class="sub">confirmed, in the mail</div></div>
-    <div class="stat-card"><div class="label">Realistically Coming</div><div class="value blue">${money(coming)}</div><div class="sub">survival-weighted open money</div></div>
-    <div class="stat-card"><div class="label">Estimated Grand Total</div><div class="value orange">${money(egt)}</div><div class="sub">everything, start to finish</div></div>
+    <div class="stat-card"><div class="label">Realistically Coming</div><div class="value blue">${money(coming)}</div><div class="sub">+ requested = ${fcK(FORECAST_2026_11_28.remaining.p50)} still to come (model P50, ${fcK(FORECAST_2026_11_28.remaining.p10)}&ndash;${fcK(FORECAST_2026_11_28.remaining.p90)})</div></div>
+    <div class="stat-card"><div class="label">Estimated Grand Total</div><div class="value orange">${money(egt)}</div><div class="sub">calibrated to the ${esc(FORECAST_2026_11_28.asOfLabel)} model: P50 ${fcK(FORECAST_2026_11_28.lifetime.p50)}</div></div>
     ${ms ? `<div class="stat-card" title="Complaint numbers are sequential citywide: ${ms.citywide.toLocaleString()} were issued in the span covering your ${ms.mine.toLocaleString()} filings this year."><div class="label">Your Share of NYC</div><div class="value blue">${ms.pct.toFixed(1)}%</div><div class="sub">${ms.mine.toLocaleString()} of ~${ms.citywide.toLocaleString()} citywide filings this year</div></div>` : ''}
   `;
 
@@ -5615,7 +5772,7 @@ document.getElementById('ct-detail').addEventListener('click', e => {
   else if(e.target.closest('#ct-detail-more') && ctDetail && !ctDetail.loading) ctDetailMore();
 });
 
-function renderAll(){ renderCacheNote(); renderDashboard(); renderHome(); renderNewMoney(); renderDiscrepancies(); renderTimestampAnomalies(); renderCalendar(); renderStats(); renderChanges(); renderSelfPursue(); if(ctData) renderCompanyTiers(); }
+function renderAll(){ renderCacheNote(); renderDashboard(); renderForecast(); renderHome(); renderNewMoney(); renderDiscrepancies(); renderTimestampAnomalies(); renderCalendar(); renderStats(); renderChanges(); renderSelfPursue(); if(ctData) renderCompanyTiers(); }
 
 document.getElementById('dash-queue').addEventListener('click', (e) => {
   const item = e.target.closest('[data-goto]');
