@@ -1,0 +1,40 @@
+name: nightly-forecast
+on:
+  schedule: [{cron: '17 9 * * *'}]     # ~4:17am New York
+  workflow_dispatch: {}
+permissions: {contents: write, pages: write}
+concurrency: {group: nightly-forecast}
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r model/requirements.txt
+      - name: Refresh data (published sheet + citywide OATH + weather)
+        working-directory: model
+        env:
+          SHEET_CSV_URL: ${{ vars.SHEET_CSV_URL }}
+          SHEET_GIDS: ${{ vars.SHEET_GIDS }}
+        run: mkdir -p ../raw ../work ../out ../data && python tn_fetch.py
+      - name: Forecast, check and export
+        working-directory: model
+        run: |
+          export TN_NOW=$(TZ=America/New_York date +%F)
+          python tn_forecast.py
+          python tn_insights.py
+          python tn_export_json.py ../out/forecast.json
+          python tn_publish.py ../out/forecast.json ../data
+      - name: Commit and rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name forecast-bot && git config user.email forecast-bot@users.noreply.github.com
+          git add data/forecast.json data/history
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "forecast $(date +%F)"
+          git pull --rebase && git push
+          # pushes made with the workflow token don't trigger a Pages build by themselves
+          gh api -X POST repos/${{ github.repository }}/pages/builds

@@ -1,0 +1,15 @@
+assumption,detail
+DEP payout rule (checked on all 927 Paid rows),"25% x min(amount the respondent actually paid, penalty imposed). Late fees never shared. Not 25% of the assessed default penalty: a default paid at $825 pays you $206.25."
+Self-pursue payout (YOUR ASSUMPTION - confirm),"50% of penalty imposed if the respondent pays; defaults at the max penalty. If the city pays on the amount collected (as DEP does), expect ~10-20% less."
+Self-pursue city payment lag (assumption),60-120 days after the respondent pays.
+NOV issue date,First hearing date minus 60 days (issue dates are not in the data).
+Disqualification date,Same review lag as summonses filed that quarter (DQ dates are not recorded).
+Request delay,"You request ~3 weeks (exponential, mean 21 days) after a respondent pays."
+DEP queue,"Wait = a recent request-to-payment lag (last 180 days) plus drift: lag grows by (1-rho) per day, rho ~ Uniform(0.6, 1.0)."
+Stragglers,Requests DEP has skipped past (>30 days behind its frontier): 80% paid 1-9 months later.
+Repeat-offense charging,"Flagged complaints charged at the flagged level with prob ~Beta(4, 0.5) (3 of 3 so far). Unflagged repeat plates: DEP self-detects ~2% (18 of 1,027)."
+Respondent payment timing,Pooled Weibull timing curve fitted on current-status data (unpaid = censored) x respondent-specific eventual-payment probability.
+Citywide data,"OATH Hearings (NYC Open Data jz4z-kudi): ALL 368,015 DEP idling cases since 2019 (364,438 citizen-filed). Used for: respondent = plate owner as OATH names it (69% of your items matched by plate); respondent histories (all filers, as of each cutoff); fleet size (distinct plates per respondent); same-plate repeat priors under any name; DEP issuance lag from all citizen summonses."
+Year-less dates,Requested-tab entries like 9/17 and 10/5 - #2 read as 2025 (they sit above the 12/2025 rows).
+Known optimism,"Resolved with full data: unflagged pending complaints now model at ~$85 each, inside the $78-87 completed cohorts earned. Older (pre-request-log) backtests ran low (-24% to -32% to date); request-era cutoffs within +10% to +14%."
+Uncertainty,"1,000 simulations with parameter draws (issue/default/pay rates, DEP drift, flag acceptance, lag scale)."

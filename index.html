@@ -51,6 +51,8 @@
   .fc-table th{font-size:.72em; text-transform:uppercase; letter-spacing:.04em; color:var(--dim);}
   .fc-list{margin:4px 0 0 18px; font-size:.84em; line-height:1.6; color:var(--text);}
   .fc-note{font-size:.78em; color:var(--dim); margin-top:6px;}
+  .fc-banner{background:var(--blue-soft); border:1px solid var(--border2); border-radius:8px; padding:8px 12px; font-size:.83em; margin-bottom:10px;}
+  .fc-badge{background:var(--orange-soft); color:var(--warn);}
   .status-line{font-size:.75em; color:var(--dim2); margin:-4px 0 12px 2px; display:flex; gap:14px; flex-wrap:wrap; align-items:center;}
   /* Self-Pursue tab. Colors come from the shared variables / translucent tints, so it follows the
      rest of the dashboard; the board and tables scroll sideways on narrow screens. */
@@ -458,6 +460,16 @@
           <option value="disqualified">Disqualified</option>
           <option value="none">No status tag</option>
         </select>
+        <select id="home-filter-stage">
+          <option value="">All model stages</option>
+          <option value="1 ">Complaint pending DEP review</option>
+          <option value="2 ">Summons, hearing pending</option>
+          <option value="3a">Defaulted, unpaid</option>
+          <option value="3b">Found liable, unpaid</option>
+          <option value="4 ">Respondent paid: request now</option>
+          <option value="5 ">Requested, waiting on DEP</option>
+          <option value="S ">Self-pursue</option>
+        </select>
         <label class="check-row"><input type="checkbox" id="home-expand"> Show extra columns</label>
       </div>
       <div class="table-wrap"><table id="home-table">
@@ -484,6 +496,7 @@
         <tbody></tbody>
       </table></div>
     </div>
+    <div class="panel" id="fc-actions"></div>
     <div class="panel" id="spnm-panel">
       <h2>Self-Pursued — Paid in Full <span style="display:flex; gap:8px; align-items:center;"><button class="btn orange" id="btn-export-sp">📧 Export for Email (50%)</button><span class="tag" id="spnm-tag"></span></span></h2>
       <p class="desc">Cases you pursued at OATH yourself that NYC shows as paid. You get <b>50%</b> of the penalty (late fees excluded). The export's subject says so, and it lists the link to each summons image so you can open it and attach it. Cases you've already ticked "share requested" on the Self-Pursue tab are listed but left out of the export.</p>
@@ -495,6 +508,7 @@
     <div class="panel">
       <h2>Requested but Not Yet Paid <span class="tag" id="pendreq-tag">Sorted by longest wait first</span></h2>
       <p class="desc">Estimated arrival based on how long your <b>recent</b> paid requests took (the lag has drifted a lot over time, so only the latest requests are used).</p>
+      <div class="fc-banner" id="fc-queue-banner" style="display:none"></div>
       <div class="table-wrap"><table id="pending-req-table">
         <thead><tr><th>Dataset</th><th>Summons #</th><th>Company</th><th>Requested</th><th>Expected Amt</th><th>Days Waiting</th><th>Forecasted Payment</th></tr></thead>
         <tbody></tbody>
@@ -677,6 +691,9 @@
       <p class="desc">Realized (already paid) plus projected money, bucketed by the year it's expected to land — paid rows use their real payment date, requested rows use the same forecast as the New Money tab, and everything else (open, defaulted, scheduled, unclaimed) is projected using the current pace: incident → typical time-to-request (survival-warped) → current payment lag.</p>
       <div id="stats-annual"></div>
     </div>
+    <div class="panel"><h2>Money Timeline <span class="tag">forecast vs. received</span></h2><div id="fc-timeline"></div></div>
+    <div class="panel"><h2>DEP Backlog <span class="tag">when pending complaints reach a hearing</span></h2><div id="fc-backlog"></div></div>
+    <div class="panel"><h2>Forecast vs Actual <span class="tag">nightly snapshots</span></h2><div id="fc-vsactual"></div></div>
   </section>
 
   <!-- CHANGES TRACKER -->
@@ -731,6 +748,8 @@
       </div>
     </div>
   
+
+    <div class="panel" id="fc-audit"></div>
 
     <div class="panel" id="forecast-panel"></div>
   </section>
@@ -882,20 +901,21 @@
     </ul>
 
     <h4>The payout rule</h4>
-    <p>Complaints you pursue at OATH yourself (listed on the Self-Pursue tab) pay <b>50%</b> of the penalty collected — they're marked <b>50%</b> next to the payout and every estimate uses that share. Everything else:</p><p>You receive <b>25% of the penalty NYC imposes — not the late fees</b>. A ticket paid on its merits carries the normal fine (1st $350, 2nd $440, 3rd $600 → $87.50 / $110 / $150). If the respondent <b>defaults</b>, the penalty jumps to <b>$1,000 / $1,500 / $2,000</b> and your share to <b>$250 / $375 / $500</b>; late fees on top of that aren't shared. The app values every row on that basis — a defaulted row that hasn't been collected yet counts at its default-penalty payout (× the collection odds), not at the original fine. Actual historical payouts on already-paid rows always come straight from your "Paid To Me" column, never the formula.</p>
+    <p>DEP pays you <b>25% of the smaller of what the respondent actually paid and the penalty imposed</b>. Late fees are never shared. Normal fines are 1st $350, 2nd $440, 3rd $600; a default raises the penalty to $1,000 / $1,500 / $2,000, but a default paid only partly pays you 25% of that part (a $825 payment is $206.25, not $250). Complaints you pursue at OATH yourself pay <b>50%</b> of the penalty assessed, if the respondent pays.</p>
+    <p>Nothing is owed on an unpaid ticket. For those, the app shows an <b>expected value</b> from a model that runs every night: it allows for the chance DEP never issues, the case is dismissed, or the respondent never pays. If that file is missing or more than 3 days old, the app says so and falls back to its own per-row formula.</p>
 
     <h4>The Home stat cards</h4>
     <ul>
       <li><b>Pending Amount</b> — expected payout summed across everything currently in Requested status (asked for, not yet received). Rows with no dollar amount on file assume the standard $87.50.</li>
       <li><b>Paid + Pending</b> — money in hand plus money actively in the pipeline.</li>
-      <li><b>Estimated Grand Total</b> — money received, plus confirmed pending, plus every open complaint weighted by your real win rate and faded by age against your current conversion pace. A realistic forecast, not a ceiling.</li>
+      <li><b>Estimated Grand Total</b> — money received plus the nightly model's expected money still to come, with its 80% range. The "legacy estimate" under it is the old per-row formula, kept for comparison.</li>
     </ul>
 
     <h4>Complaints without a summons yet</h4>
     <p>Filings DEP hasn't converted into summonses yet (blank Summons Number) are <b>kept and counted</b> — they display light blue with no payout, and they can't match the Paid/Requested logs or NYC data until a summons exists. When one is assigned, the Changes tab logs it as a "Summons Assigned" event.</p>
 
     <h4>Forecasts use recent data only</h4>
-    <p>Both lags — request→paid and submission→hearing — have gotten dramatically worse over time, so lifetime averages would lowball reality. Forecasted payment dates use the average of your <b>last 20</b> paid requests; estimated hearing dates (shown in italics for rows with no hearing yet, or as "overdue ~Xd" once the estimate has passed) use your last 50 submission→hearing gaps. Estimates are display-only and never feed the revenue math.</p>
+    <p>Both lags — request→paid and submission→hearing — have gotten dramatically worse over time, so lifetime averages would lowball reality. Forecasted payment dates come from DEP's queue: it pays requests in request-date order, so a newer request is due about one recent wait after it was sent, and one DEP has already passed by more than 30 days is flagged to follow up (without the model file, the old recent-lag method is used); estimated hearing dates (shown in italics for rows with no hearing yet, or as "overdue ~Xd" once the estimate has passed) use your last 50 submission→hearing gaps. Estimates are display-only and never feed the revenue math.</p>
 
     <h4>How Hours Worked / Hourly Rate is calculated</h4>
     <p>There's no real clock-in data, so hours are inferred from clip timestamps: a gap of 1.5 hours or more between two clips starts a new "shift." Each shift is padded 30 minutes on either end. Only <b>main-shift</b> sightings (weekdays, 5am-6pm) count toward hours — anything on a weekend or before 5am/after 6pm is pulled out and counted separately as an "overtime truck" instead of being time-clustered. Hourly rate = that day's <b>estimated</b> payout ÷ that day's main-shift hours. A handful of source rows have a corrupted clip end-time (a date typo, an AM/PM flip); anything implying more than an hour for a single clip is treated as unreliable for hours math and surfaced in New Money as worth double-checking with DEP, rather than allowed to silently inflate a day's hours.</p>
@@ -1474,7 +1494,9 @@ async function fetchCSV(gid, label){
 /* ============================== UTIL ============================== */
 function parseDate(str){
   if(!str) return null;
-  const cleaned = String(str).trim().replace(/\s*-\s*#?\d+\s*$/,'').trim();
+  const raw = String(str).trim();
+  // A bare ISO date ends in "-07", which the "- #N" suffix strip below used to eat (2026-04-07 read as 3/31).
+  const cleaned = /^\d{4}-\d{1,2}-\d{1,2}$/.test(raw) ? raw : raw.replace(/\s*-\s*#?\d+\s*$/,'').trim();
   if(!cleaned) return null;
   // Parse the two formats actually present in this data by hand — M/D/YYYY (year optional,
   // defaults to 2023 for old no-year entries) and ISO YYYY-MM-DD — each optionally followed
@@ -2000,101 +2022,337 @@ function categorize(rec){
   return 'open';
 }
 
-/* ============================== FORECAST (Monte Carlo model, hard-coded) ==============================
-   Numbers from the independent cohort / Monte Carlo model run on 28 Nov 2026 (audit bundle trucknarc_model_audit_v2).
-   Update this ONE object when the model is re-run; the Forecast panel, the Estimated Grand Total calibration and the
-   "cash by year" chart on the Stats tab all read from it. All $ are my payout share. */
-const FORECAST_2026_11_28 = {
-  asOf: '2026-11-28', asOfLabel: '28 Nov 2026',
-  lifetime:  { p50: 603000, p10: 510000, p90: 648000 },        // probability-weighted across scenarios
-  paid:      { amount: 99700, n: 918 },
-  requested: { amount: 49200, n: 416, paidShare: 0.98 },
-  remaining: { p50: 503000, p10: 404000, p90: 549000 },         // still to come, incl. requested
-  earlierEstimate: 733000,                                      // the per-row grand formula before calibration
-  // cash by calendar year: median, P10-P90 (probability-weighted). Medians don't add to the total median.
-  cashByYear: [
-    { year: 2026, label: '2026 (Dec)', p50: 4000,   p10: 0,     p90: 11000 },
-    { year: 2027, label: '2027',       p50: 70000,  p10: 63000, p90: 103000 },
-    { year: 2028, label: '2028',       p50: 121000, p10: 45000, p90: 232000 },
-    { year: 2029, label: '2029',       p50: 141000, p10: 92000, p90: 172000 },
-    { year: 2030, label: '2030',       p50: 80000,  p10: 33000, p90: 120000 },
-    { year: 2031, label: '2031',       p50: 30000,  p10: 9000,  p90: 82000 },
-    { year: 2032, label: '2032',       p50: 10000,  p10: 2000,  p90: 36000 },
-  ],
-  after2032: 9000,
-  laterShare: 0.29,                                             // share of what's left arriving in 2030 or later
-  scenarios: [
-    { name: 'Base',           p50: 607000, weight: 0.45, note: 'DEP clears 0.65 months of review backlog per month; payout delay grows slowly' },
-    { name: 'Slowdown',       p50: 607000, weight: 0.25, note: 'same total, cash shifts later (2028 median only $59k)' },
-    { name: 'Program change', p50: 419000, weight: 0.10, note: 'more disqualifications, no tier escalation, 15% of the pool never reviewed' },
-    { name: 'Worse mix',      p50: 583000, weight: 0.10, note: 'flagged tiers honored 50%, fewer on-time payers, weaker collection' },
-    { name: 'Optimistic',     p50: 643000, weight: 0.10, note: 'DEP speeds up, flagged tiers almost always honored' },
-  ],
-  // where the remaining value sits (Base scenario, mean)
-  valueSits: [
-    { label: 'Unreviewed 2026 filings (4,465)', value: 396000 },
-    { label: 'Requested (416)', value: 49000 },
-    { label: 'Defaults, could still be collected (390)', value: 22000 },
-    { label: 'Pending summonses (296, incl. 76 reopened defaults with 2027 hearings)', value: 19000 },
-    { label: 'Self-pursue at 50% (64 open, hearings Dec 21-30 2026)', value: 19000 },
-    { label: 'Heard, not yet requested (49)', value: 2000 },
-  ],
-  // change to remaining value if...
-  drivers: [
-    { label: '15% of unreviewed filings never get reviewed', delta: -61000 },
-    { label: 'DEP charges no 2nd/3rd offenses', delta: -38000 },
-    { label: 'Disqualification rate doubles', delta: -29000 },
-    { label: 'Default collection 20% lower', delta: -24000 },
-    { label: 'Default collection 20% higher', delta: 26000 },
-    { label: 'Flagged tiers always honored', delta: 17000 },
-    { label: 'Oct-Nov 2026 filings get 2nd/3rd flags like Feb-Aug', delta: 8000 },
-    { label: 'Review or payout speed (moves timing only)', delta: 3000, approx: 'under' },
-  ],
-  pipeline: [
-    'DEP review backlog: issuing tickets for 20 Aug 2025 violations now (15.3 months behind), up from 14.8 months on 29 Sept 2026. Still growing.',
-    'Expected hearing dates: Feb 2026 filings ~Sept 2027; Nov 2026 filings ~Dec 2028.',
-    'DEP payout delay (request to paid to me): ~2.8 months for Q3 2025 requests, ~7.6-7.75 months now.',
-    'Disqualification rate: 6.5% of reviewed filings.',
-    'My payout = 25% x min(penalty, amount NYC collected); this matches 923 of 927 paid rows.',
-    '2026 offense flags in my descriptions: 77% 1st / 6% 2nd / 16% 3rd+ (Oct-Nov 2026 filings have no flags yet).',
-  ],
-  // value of ONE 1st-offense filing by the company's citywide payment history
-  perFiling: [
-    { label: 'Reliable payer (80%+ of past tickets paid)', value: 110, mix: 0.42 },
-    { label: 'No history', value: 75, mix: 0.31 },
-    { label: 'Mixed payer', value: 70, mix: 0.17 },
-    { label: 'Chronic non-payer (under 30% paid)', value: 16, mix: 0.10 },
-  ],
-  // Calibration of the per-row grand formula to this model (see forecastUnresolvedScale): the model's still-to-come P50 minus
-  // the requested and NYC-paid-unclaimed means, vs what the per-row formula said for the same unresolved rows
-  // (defaulted + scheduled + open) at that moment ($36,851 + $13,270 + $534,228).
-  calibration: { remainingP50: 503195, requestedMean: 49145, nycPaidUnclaimed: 400, appUnresolvedBefore: 584348.65 },
-};
-// Multiplier applied to defaulted / scheduled / open rows in expectedPayoutFor so the Estimated Grand Total lands on the model's
-// probability-weighted P50 (~$603k) instead of the per-row formula's $733k. Rows keep their relative order (offense tier, age,
-// company); only the level moves. Paid, requested and NYC-paid-unclaimed rows stay at face value.
-function forecastUnresolvedScale(){
-  const c = FORECAST_2026_11_28.calibration;
-  return (c.remainingP50 - c.requestedMean - c.nycPaidUnclaimed) / c.appUnresolvedBefore;
+/* ============================== NIGHTLY MODEL FORECAST (data/forecast.json) ==============================
+   Written every night by .github/workflows/forecast.yml (model/*.py). Fetched once on load, outside the sheet load path, with a
+   timeout; the last good copy is kept in IndexedDB. If it is missing, or more than FC_MAX_AGE_DAYS past its as_of date, the app
+   shows a badge and falls back to its own per-row formula (legacyPayoutFor). All $ in the file are my payout share. */
+const FC_URL = 'data/forecast.json', FC_MAX_AGE_DAYS = 3, FC_TIMEOUT_MS = 30000;
+const FC_YEARLESS_REQUEST_YEAR = 2025;   // Requested-tab dates with no year ('9/17') sit above the 12/2025 rows
+let FC = null, fcStatus = 'loading', fcIdx = null;
+
+function fcValid(d){ return !!(d && d.schema_version === 1 && d.summary && Array.isArray(d.items) && d.queue); }
+function fcSet(data, now){
+  if(!fcValid(data)){ FC = null; fcIdx = null; fcStatus = 'missing'; return fcStatus; }
+  FC = data;
+  fcIdx = { dep: new Map(), depC: new Map(), self: new Map() };
+  for(const x of data.items){
+    if(/^self/i.test(x.route)){ if(x.complaint) fcIdx.self.set(x.complaint, x); }
+    else { if(x.summons) fcIdx.dep.set(x.summons, x); if(x.complaint) fcIdx.depC.set(x.complaint, x); }
+  }
+  const asOf = parseDate(data.as_of), age = asOf ? Math.floor(((now || new Date()) - asOf) / 86400000) : 999;
+  fcStatus = age > FC_MAX_AGE_DAYS ? 'stale' : 'ok';
+  return fcStatus;
+}
+function fcLive(){ return fcStatus === 'ok' ? FC : null; }
+// Join: summons number first, complaint number second. Self-pursued rows join the self-pursue route.
+function fcItemFor(rec){
+  if(!fcLive() || !rec) return null;
+  if(rec._selfPursue) return fcIdx.self.get(rec.complaintNumber) || null;
+  const s = String(rec.summons || '').trim().toUpperCase();
+  return (s && fcIdx.dep.get(s)) || (rec.complaintNumber && fcIdx.depC.get(rec.complaintNumber)) || null;
+}
+function fcBadgeText(){
+  if(fcStatus === 'ok') return '';
+  if(fcStatus === 'stale') return 'forecast stale (as of ' + FC.as_of + ') · using the legacy formula';
+  if(fcStatus === 'loading') return 'forecast loading…';
+  return 'forecast unavailable · using the legacy formula';
+}
+async function fcLoad(){
+  let cached = null;
+  try{ cached = await idbGet('forecast'); }catch(e){}
+  if(fcValid(cached)){ fcSet(cached); fcRerender(); }
+  try{
+    const res = await fetchWithTimeout(FC_URL + '?d=' + localDayKey(new Date()), FC_TIMEOUT_MS);
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    if(!fcValid(d)) throw new Error('unrecognised file');
+    fcSet(d); idbSet('forecast', d);
+  }catch(e){
+    console.warn('forecast not loaded:', e && e.message);
+    if(!FC) fcStatus = 'missing';
+  }
+  fcRerender();
+  fcLoadHistory();
+}
+function fcRerender(){ if(appData.merged.length) renderAll(); else renderForecast(); }
+
+/* ---- DEP payment queue (requests are paid in request-date order) ---- */
+function fcRequestDate(s){
+  const m = String(s || '').trim().match(/^(\d{1,2})\/(\d{1,2})(?=\s*(-|$))/);
+  return m ? new Date(FC_YEARLESS_REQUEST_YEAR, +m[1] - 1, +m[2]) : parseDate(s);
+}
+function fcQueueEta(reqDate, now){
+  const F = fcLive(); if(!F || !reqDate) return null;
+  const q = F.queue, front = parseDate(q.frontier_request_date), lags = q.recent_lags_days || [], med = q.recent_lag_days_median;
+  const add = d => new Date(reqDate.getTime() + d * 86400000);
+  if(reqDate > front) return { kind: 'ahead', eta: add(med), lo: add(Math.min(...lags)), hi: add(Math.max(...lags)), overdue: add(med) < (now || new Date()) };
+  if((front - reqDate) / 86400000 > 30) return { kind: 'skipped' };
+  return { kind: 'next' };
+}
+function fcEtaCell(reqDateStr){
+  const e = fcQueueEta(fcRequestDate(reqDateStr));
+  if(!e) return '—';
+  if(e.kind === 'skipped') return '<span class="est overdue">skipped by DEP: follow up</span>';
+  if(e.kind === 'next') return '<span class="est" title="DEP has already paid requests dated after this one by less than 30 days">due any time</span>';
+  const range = e.lo.toLocaleDateString() + ' – ' + e.hi.toLocaleDateString();
+  return `<span class="est${e.overdue ? ' overdue' : ''}" title="Request date + the recent DEP queue wait. Range from the shortest and longest recent waits.">~${e.eta.toLocaleDateString()}</span><div class="fc-note">${range}</div>`;
 }
 
-/* Expected payout for a record — the grand formula, per row. */
+/* ---- small formatters ---- */
+function fcK(n){ const a = Math.abs(n); return (n < 0 ? '-' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1000 ? Math.round(a / 1000) + 'k' : Math.round(a)); }
+function fcD(n){ return '$' + Math.round(n).toLocaleString('en-US'); }
+const FC_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fcMonthLabel(m){ const x = String(m || '').split('-'); return x.length >= 2 ? FC_MON[+x[1] - 1] + ' ' + x[0] : ''; }
+function fcHearingText(x){
+  if(!x || !x.expected_hearing_month) return '';
+  const r = String(x.hearing_month_range || '').split(' to ');
+  return 'Hearing ~' + fcMonthLabel(x.expected_hearing_month) + (r.length === 2 ? ' (' + fcMonthLabel(r[0]) + ' to ' + fcMonthLabel(r[1]) + ')' : '');
+}
+function fcByYear(F){
+  const m = new Map();
+  for(const r of F.by_year){ const o = m.get(r.year) || { year: r.year, dep: 0, self: 0, p10: 0, p90: 0 }; o[r.route === 'SELF' ? 'self' : 'dep'] += r.expected; o.p10 += r.p10; o.p90 += r.p90; m.set(r.year, o); }
+  return [...m.values()].map(o => Object.assign(o, { total: o.dep + o.self })).sort((a, b) => a.year - b.year);
+}
+function fcActualByMonth(){
+  const m = {};
+  for(const r of appData.merged){ if(r._rowType !== 'paid') continue; const d = parseDate(r.paidDate); if(!d) continue; const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); m[k] = (m[k] || 0) + receivedFor(r); }
+  return m;
+}
+
+/* ---- Money timeline (Stats) ---- */
+let fcTimelineMode = 'month';
+function fcTimelineRows(){
+  const F = fcLive(); if(!F) return [];
+  const act = fcActualByMonth(), nowK = F.as_of.slice(0, 7);
+  if(fcTimelineMode === 'year'){
+    const ay = {}; for(const [k, v] of Object.entries(act)) ay[k.slice(0, 4)] = (ay[k.slice(0, 4)] || 0) + v;
+    const past = Object.keys(ay).filter(y => +y < +nowK.slice(0, 4)).sort().map(y => ({ label: y, dep: 0, self: 0, actual: ay[y] }));
+    return past.concat(fcByYear(F).map(o => ({ label: String(o.year), dep: o.dep, self: o.self, p10: o.p10, p90: o.p90, actual: ay[o.year] || 0 })));
+  }
+  const past = [];
+  const base = parseDate(F.as_of);
+  for(let i = 12; i >= 1; i--){ const d = new Date(base.getFullYear(), base.getMonth() - i, 1), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); past.push({ key: k, label: k, dep: 0, self: 0, actual: act[k] || 0 }); }
+  return past.concat(F.by_month.map(r => ({ key: r.month, label: r.month, dep: r.dep, self: r.self, p10: r.p10_approx, p90: r.p90_approx, actual: act[r.month] || 0 })));
+}
+function fcTimelineSVG(rows){
+  const bw = fcTimelineMode === 'year' ? 70 : 18, L = 48, T = 10, H = 250, B = 46, W = Math.max(640, L + 12 + rows.length * bw);
+  const max = Math.max(1, ...rows.map(r => Math.max(r.dep + r.self, r.p90 || 0, r.actual || 0))) * 1.06;
+  const y = v => T + (H - T - B) * (1 - v / max);
+  let g = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - 8}" y1="${y(f * max)}" y2="${y(f * max)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(f * max) + 4}" font-size="10" text-anchor="end" fill="var(--dim2)">${fcK(f * max)}</text>`).join('');
+  const hi = [], lo = [];
+  rows.forEach((r, i) => {
+    const x = L + 6 + i * bw, w = bw * 0.7, cx = x + w / 2, tot = r.dep + r.self;
+    const tip = `${r.label}: forecast ${fcD(tot)}${r.p10 != null ? ' (range ' + fcD(r.p10) + ' – ' + fcD(r.p90) + ')' : ''}${r.actual ? ' · actually received ' + fcD(r.actual) : ''}`;
+    g += `<g><title>${esc(tip)}</title><rect x="${x}" y="${T}" width="${w}" height="${H - T - B}" fill="transparent"/>` +
+      (r.dep ? `<rect x="${x}" y="${y(r.dep)}" width="${w}" height="${y(0) - y(r.dep)}" fill="var(--blue)"/>` : '') +
+      (r.self ? `<rect x="${x}" y="${y(tot)}" width="${w}" height="${y(r.dep) - y(tot)}" fill="var(--orange)"/>` : '') +
+      (r.actual ? `<circle cx="${cx}" cy="${y(r.actual)}" r="3.6" fill="var(--success)" stroke="var(--panel)"/>` : '') + '</g>';
+    if(r.p90 != null){ hi.push(cx + ',' + y(r.p90)); lo.push(cx + ',' + y(r.p10)); }
+    if(fcTimelineMode === 'year' || i % 3 === 0) g += `<text x="${cx}" y="${H - B + 14}" font-size="10" fill="var(--dim)" text-anchor="end" transform="rotate(-40 ${cx} ${H - B + 14})">${esc(fcTimelineMode === 'year' ? r.label : fcMonthLabel(r.label))}</text>`;
+  });
+  if(hi.length > 1) g += `<polyline points="${hi.join(' ')}" fill="none" stroke="var(--dim2)" stroke-dasharray="3 3"/><polyline points="${lo.join(' ')}" fill="none" stroke="var(--dim2)" stroke-dasharray="3 3"/>`;
+  return `<div style="overflow-x:auto"><svg width="${W}" height="${H}" role="img" aria-label="Forecast and actual cash">${g}</svg></div>`;
+}
+function renderMoneyTimeline(){
+  const el = document.getElementById('fc-timeline'); if(!el) return;
+  if(!fcLive()){ el.innerHTML = `<div class="empty">${esc(fcBadgeText())}</div>`; return; }
+  const btn = (m, t) => `<button class="btn ${fcTimelineMode === m ? 'orange' : 'ghost'}" data-fc-mode="${m}">${t}</button>`;
+  el.innerHTML = `<div class="search-row">${btn('month', 'Monthly')}${btn('year', 'Yearly')}<span class="fc-note"><b style="color:var(--blue)">■</b> DEP (25%) · <b style="color:var(--orange)">■</b> self-pursue (50%) · <b style="color:var(--success)">●</b> actually received (Paid tab) · dashed = 80% range</span></div>${fcTimelineSVG(fcTimelineRows())}`;
+}
+
+/* ---- DEP backlog tracker (Stats) ---- */
+function renderBacklog(){
+  const el = document.getElementById('fc-backlog'); if(!el) return;
+  const F = fcLive();
+  if(!F){ el.innerHTML = `<div class="empty">${esc(fcBadgeText())}</div>`; return; }
+  const back = (F.citywide_insights && F.citywide_insights.back) || [];
+  let html = '';
+  if(back.length){
+    const peak = Math.max(...back.map(r => r.citizen_summonses));
+    const rows = back.map((r, i) => {
+      const prev = back.slice(Math.max(0, i - 4), i), avg = prev.length ? prev.reduce((s, x) => s + x.citizen_summonses, 0) / prev.length : r.citizen_summonses;
+      const frontier = i >= 4 && r.citizen_summonses < 0.75 * avg;
+      return Object.assign({}, r, { frontier });
+    });
+    const first = rows.findIndex(r => r.frontier);
+    html += '<div class="fc-sub">Citizen summonses by violation quarter (all filers) · median days violation → hearing</div>' +
+      rows.map((r, i) => hbar(r.vq + (first >= 0 && i >= first ? ' ⏳' : ''), r.citizen_summonses, peak, `${r.citizen_summonses.toLocaleString()} · ${Math.round(r.median_days_violation_to_hearing)}d · yours ${r.yours}`, first >= 0 && i >= first ? 'var(--warn)' : 'var(--blue)')).join('') +
+      (first >= 0 ? `<p class="note">⏳ From ${esc(rows[first].vq)} on, DEP hasn't finished issuing: counts fall away. That drop-off is DEP's issuing frontier. Short hearing lags there are only the early cases.</p>` : '');
+  }
+  const pend = F.items.filter(x => /^1 /.test(x.current_stage) && x.expected_hearing_month);
+  const byQ = {}, byY = {};
+  for(const x of pend){ const y = x.expected_hearing_month.slice(0, 4), k = y + ' Q' + (Math.floor((+x.expected_hearing_month.slice(5) - 1) / 3) + 1); byQ[k] = (byQ[k] || 0) + 1; byY[y] = (byY[y] || 0) + 1; }
+  const mx = Math.max(1, ...Object.values(byQ));
+  html += `<div class="fc-sub">Your pending complaints by expected hearing quarter</div>` +
+    Object.keys(byQ).sort().map(k => hbar(k, byQ[k], mx, byQ[k].toLocaleString(), 'var(--blue)')).join('') +
+    `<p class="note">${Object.keys(byY).sort().map(y => byY[y].toLocaleString() + ' in ' + y).join(' · ')}</p>`;
+  el.innerHTML = html;
+}
+
+/* ---- Forecast vs actual (Stats): each nightly snapshot's prediction for a month against what then arrived ---- */
+let fcHistory = [];
+async function fcLoadHistory(){
+  try{
+    const res = await fetchWithTimeout('data/history/index.json?d=' + localDayKey(new Date()), FC_TIMEOUT_MS);
+    if(!res.ok) return;
+    const names = (await res.json()).filter(n => /^forecast_[\d-]+\.json$/.test(n));
+    // weekly sample plus the newest, so this stays a handful of requests as the history grows
+    const pick = names.filter((n, i) => i % 7 === 0 || i === names.length - 1).slice(-30);
+    const got = await Promise.all(pick.map(n => fetchWithTimeout('data/history/' + n, FC_TIMEOUT_MS).then(r => r.ok ? r.json() : null).catch(() => null)));
+    fcHistory = got.filter(Boolean);
+    renderVsActual();
+  }catch(e){ console.warn('forecast history not loaded:', e && e.message); }
+}
+function fcVsActualRows(history, actual, today){
+  const nowK = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0'), months = new Map();
+  for(const s of history) for(const r of s.by_month || []){
+    if(r.month >= nowK || r.month < s.as_of.slice(0, 7)) continue;            // only months that are over, predicted before they ended
+    const o = months.get(r.month) || { month: r.month, actual: actual[r.month] || 0, preds: [] };
+    o.preds.push({ as_of: s.as_of, total: r.total }); months.set(r.month, o);
+  }
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+function renderVsActual(){
+  const el = document.getElementById('fc-vsactual'); if(!el) return;
+  const rows = fcVsActualRows(fcHistory, fcActualByMonth(), new Date());
+  if(!rows.length){ el.innerHTML = `<div class="empty">Builds up on its own: the first comparison appears once a month that a snapshot predicted has ended. ${fcHistory.length} snapshot${fcHistory.length === 1 ? '' : 's'} so far.</div>`; return; }
+  el.innerHTML = '<div class="table-wrap"><table class="fc-table"><thead><tr><th>Month</th><th>Actually received</th><th>First prediction</th><th>Latest prediction</th></tr></thead><tbody>' +
+    rows.map(r => { const a = r.preds.slice().sort((x, y) => x.as_of.localeCompare(y.as_of)), f = a[0], l = a[a.length - 1]; return `<tr><td>${fcMonthLabel(r.month)}</td><td>${fcD(r.actual)}</td><td>${fcD(f.total)} <span class="fc-note">(${esc(f.as_of)})</span></td><td>${fcD(l.total)} <span class="fc-note">(${esc(l.as_of)})</span></td></tr>`; }).join('') + '</tbody></table></div>';
+}
+
+/* ---- New Money: respondent paid but never requested, and requests DEP skipped ---- */
+// Live logs win over last night's file: anything since requested or paid drops off.
+function fcLogged(summons){ return appData.merged.some(r => r.summons === summons && (r._inPaidLog || r._inReqLog)); }
+function fcRequestNow(){ const F = fcLive(); return F ? F.actions_request_now.filter(a => !fcLogged(a.summons)) : []; }
+function fcSkipped(){ const F = fcLive(); return F ? F.followup_skipped_by_dep.filter(a => !appData.merged.some(r => r.summons === a.summons && r._inPaidLog)) : []; }
+function fcFollowupEmails(list){
+  return ['ATNYC', 'AT', 'MBT'].map(id => {
+    const rows = list.filter(x => x.identity === id); if(!rows.length) return null;
+    const v = (CFG.vendors && CFG.vendors[id.toLowerCase()]) || {};
+    return { identity: id, count: rows.length, subject: 'Complaint Payment follow-up ' + fmtDateMDY(new Date()),
+      body: 'Hello, I requested payment for the following paid ' + (rows.length === 1 ? 'summons' : 'summonses') + ' through the Citizens Air Complaint Program and have not received it, although later requests have been paid. Could you check on ' + (rows.length === 1 ? 'it' : 'them') + '?\n\nVendor Code: ' + (v.code || '') + '\n' + (v.name || '') + '\nMailing address: ' + (v.address || '') + '\n\n' + rows.map(x => x.summons + ' (requested ' + x.req_date + ')').join('\n') };
+  }).filter(Boolean);
+}
+function renderFcActions(){
+  const el = document.getElementById('fc-actions'); if(!el) return;
+  if(!fcLive()){ el.innerHTML = `<h2>Model action lists</h2><div class="empty">${esc(fcBadgeText())}</div>`; return; }
+  const now = fcRequestNow(), sk = fcSkipped(), sum = a => a.reduce((t, x) => t + (x.your_25pct || 0), 0);
+  const idBadge = id => datasetBadge(DATASET_LABELS[String(id).toLowerCase()] || id);
+  el.innerHTML = `<h2>Request Now <span class="tag">${now.length} · ${money(sum(now))}</span></h2>
+    <p class="desc">The respondent has paid something, but there is no request or payment in your logs. These are included in <b>Export for Email (Groups of 8)</b> above, including partial payments whose status isn't "Paid in Full".</p>
+    <div class="table-wrap"><table id="fc-now-table"><thead><tr><th>Dataset</th><th>Summons #</th><th>Company</th><th>Hearing</th><th>NYC status</th><th>Collected</th><th>My 25%</th></tr></thead><tbody>${now.map(x => `<tr><td>${idBadge(x.identity)}</td><td>${summonsLink(x.summons)}</td><td>${esc(x.company)}</td><td>${esc(x.hearing || '—')}</td><td>${esc(x.hearing_status || '—')}</td><td>${money(x.paid_amount)}</td><td>${money(x.your_25pct)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nothing waiting to be requested.</td></tr>'}</tbody></table></div>
+    <h2 style="margin-top:18px">Skipped by DEP: follow up <span class="tag">${sk.length} · ${money(sum(sk))}</span></h2>
+    <p class="desc">Requested more than 30 days before the point DEP has already paid up to, and still unpaid.</p>
+    <div class="table-wrap"><table id="fc-skip-table"><thead><tr><th>Dataset</th><th>Summons #</th><th>Company</th><th>Requested</th><th>Collected</th><th>My 25%</th></tr></thead><tbody>${sk.map(x => `<tr><td>${idBadge(x.identity)}</td><td>${summonsLink(x.summons)}</td><td>${esc(x.company)}</td><td>${esc(x.req_date)}</td><td>${money(x.paid_amount)}</td><td>${money(x.your_25pct)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Nothing skipped.</td></tr>'}</tbody></table></div>
+    ${sk.length ? '<div class="search-row" style="margin-top:8px"><button class="btn orange" id="btn-fc-followup">📋 Copy follow-up email</button></div>' : ''}`;
+}
+function renderFollowupModal(){
+  const mails = fcFollowupEmails(fcSkipped()), body = document.getElementById('export-body'), d = document.getElementById('export-desc');
+  if(d){ if(!d.dataset.orig) d.dataset.orig = d.innerHTML; d.innerHTML = 'Follow-up for requests DEP appears to have skipped, one email per filing identity.'; }
+  body.innerHTML = mails.map(m => `<div class="export-group"><b>${esc(m.identity)} — ${m.count} summons${m.count === 1 ? '' : 'es'}</b>${copyBlockHTML('Email Subject', m.subject, 'fu-s-' + m.identity)}${copyBlockHTML('Email Body', m.body, 'fu-b-' + m.identity)}</div>`).join('') || '<div class="empty">Nothing skipped.</div>';
+  body.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => { document.getElementById(btn.dataset.copy).select(); document.execCommand('copy'); const o = btn.textContent; btn.textContent = '✅ Copied!'; setTimeout(() => { btn.textContent = o; }, 2000); }));
+}
+
+/* ---- Offense tier audit (Company Tiers tab) ---- */
+let fcAuditIssue = '', fcAuditQ = '';
+const FC_AUDIT_SHOW = 200;
+function fcAuditRows(){ const F = fcLive(); return F ? F.tiers_audit.filter(x => x.issue !== 'other') : []; }
+function renderTierAudit(){
+  const el = document.getElementById('fc-audit'); if(!el) return;
+  if(!fcLive()){ el.innerHTML = `<h2>Offense Tier Audit</h2><div class="empty">${esc(fcBadgeText())}</div>`; return; }
+  const all = fcAuditRows(), counts = {}; for(const x of all) counts[x.issue] = (counts[x.issue] || 0) + 1;
+  const f2 = all.filter(x => x.state === 'complaint_pending' && x.flag_level === 2 && x.true_level >= 3).length;
+  const f1 = all.filter(x => x.state === 'complaint_pending' && x.flag_level === 1 && x.true_level > 1).length;
+  const q = fcAuditQ.toLowerCase();
+  const rows = all.filter(x => (!fcAuditIssue || x.issue === fcAuditIssue) && (!q || [x.company, x.summons, x.complaint, x.plate].join(' ').toLowerCase().includes(q)));
+  const stateTxt = s => String(s || '').replace(/_/g, ' ');
+  el.innerHTML = `<h2>Offense Tier Audit <span class="tag">${all.length.toLocaleString()} items</span></h2>
+    <p class="desc">Same plate, same window, counted against citywide data. Pending complaints: <b>${f2.toLocaleString()}</b> flagged 2nd but really 3rd+, <b>${f1.toLocaleString()}</b> repeats with no flag (DEP rarely escalates these on its own).</p>
+    <div class="search-row"><select id="fc-audit-issue"><option value="">All issues (${all.length.toLocaleString()})</option>${Object.keys(counts).sort().map(k => `<option value="${esc(k)}"${k === fcAuditIssue ? ' selected' : ''}>${esc(k)} (${counts[k].toLocaleString()})</option>`).join('')}</select>
+      <input type="search" id="fc-audit-q" placeholder="Company, plate, summons, complaint…" value="${esc(fcAuditQ)}"></div>
+    <div class="table-wrap"><table id="fc-audit-table"><thead><tr><th>Issue</th><th>Complaint #</th><th>Summons #</th><th>Company</th><th>Plate</th><th>Stage</th><th>Flagged</th><th>True</th><th>Charged</th><th>Priors</th></tr></thead><tbody>${rows.slice(0, FC_AUDIT_SHOW).map(x => `<tr><td>${esc(x.issue)}</td><td>${esc(x.complaint)}</td><td>${summonsLink(x.summons, '—')}</td><td>${esc(x.company)}</td><td>${esc(x.plate)}</td><td>${esc(stateTxt(x.state))}</td><td>${x.flag_level}</td><td>${x.true_level}</td><td>${x.charged_level == null ? '—' : x.charged_level}</td><td>${x.priors_eligible}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">No matches.</td></tr>'}</tbody></table></div>
+    ${rows.length > FC_AUDIT_SHOW ? `<p class="note">Showing ${FC_AUDIT_SHOW} of ${rows.length.toLocaleString()}. Narrow with the search or issue filter.</p>` : ''}`;
+}
+
+/* ---- Forecast panel (bottom of Company Tiers) ---- */
+function forecastChartSVG(rows){
+  const W = 640, H = 240, L = 46, R = 12, T = 14, B = 30, maxV = Math.max(1, ...rows.map(r => r.p90)) * 1.08, band = (W - L - R) / rows.length;
+  const y = v => T + (H - T - B) * (1 - v / maxV);
+  let g = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(f * maxV)}" y2="${y(f * maxV)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(f * maxV) + 4}" text-anchor="end" font-size="10" fill="var(--dim2)">${fcK(f * maxV)}</text>`).join('');
+  rows.forEach((r, i) => { const cx = L + band * (i + .5); g += `<line x1="${cx}" x2="${cx}" y1="${y(r.p90)}" y2="${y(r.p10)}" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" opacity=".45"/><circle cx="${cx}" cy="${y(r.total)}" r="6" fill="var(--orange2)" stroke="var(--panel)" stroke-width="2"><title>${r.year}: expected ${fcD(r.total)}, range ${fcD(r.p10)} – ${fcD(r.p90)}</title></circle><text x="${cx}" y="${y(r.total) - 11}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">${fcK(r.total)}</text><text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--dim)">${r.year}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; max-width:760px; height:auto; display:block;" role="img" aria-label="Expected cash by year">${g}</svg>`;
+}
+function renderForecast(){
+  const el = document.getElementById('forecast-panel');
+  if(el){
+    const F = fcLive();
+    if(!F) el.innerHTML = `<h2>Forecast</h2><div class="empty">${esc(fcBadgeText())}</div>`;
+    else {
+      const S = F.summary, q = F.queue;
+      const card = (l, v, sub) => `<div class="fc-card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+      el.innerHTML = `<h2>Forecast <span class="tag">as of ${esc(F.as_of)} · updated nightly</span></h2>
+        <p class="desc">A simulation model of every complaint and summons you already have (stage by stage, with the DEP queue). Not a guarantee. All dollars are your share.</p>
+        <div class="fc-grid">
+          ${card('Still to come', '<span style="color:var(--blue2)">' + fcD(S.expected_total) + '</span>', '80% range ' + fcD(S.p10) + ' – ' + fcD(S.p90))}
+          ${card('Received to date', '<span style="color:var(--success)">' + fcD(S.received_to_date) + '</span>', 'from the Paid tab')}
+          ${card('Total', '<span style="color:var(--orange2)">' + fcD(S.expected_total + S.received_to_date) + '</span>', 'range ' + fcD(S.p10 + S.received_to_date) + ' – ' + fcD(S.p90 + S.received_to_date))}
+          ${card('By route', fcK(S.dep) + ' + ' + fcK(S.self_pursue), 'DEP (25%) + self-pursue (50%)')}
+          ${card('DEP queue', fcMonthLabel(q.frontier_request_date) , 'paid through requests dated ' + esc(q.frontier_request_date) + ' · typical wait ' + Math.round(q.recent_lag_days_median) + ' days')}
+        </div>
+        <div class="fc-sub">Expected cash by year · dot = expected, whisker = 80% range (routes summed)</div>
+        ${forecastChartSVG(fcByYear(F))}
+        <div class="fc-sub">Where it sits</div>
+        <div class="table-wrap"><table class="fc-table"><thead><tr><th>Stage</th><th>Items</th><th>Expected</th></tr></thead><tbody>${F.by_stage.slice().sort((a, b) => a.stage.localeCompare(b.stage)).map(r => `<tr><td>${esc(r.stage)}</td><td>${r.items.toLocaleString()}</td><td>${fcD(r.expected)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+  }
+  renderTierAudit(); renderMoneyTimeline(); renderBacklog(); renderVsActual(); renderFcActions();
+}
+function fcWire(){
+  document.addEventListener('click', e => {
+    const m = e.target.closest && e.target.closest('[data-fc-mode]');
+    if(m){ fcTimelineMode = m.dataset.fcMode; renderMoneyTimeline(); return; }
+    if(e.target.closest && e.target.closest('#btn-fc-followup')){ renderFollowupModal(); openModal('export-overlay'); }
+  });
+  document.addEventListener('change', e => { if(e.target.id === 'fc-audit-issue'){ fcAuditIssue = e.target.value; renderTierAudit(); } });
+  document.addEventListener('input', e => {
+    if(e.target.id !== 'fc-audit-q') return;
+    fcAuditQ = e.target.value; renderTierAudit();
+    const i = document.getElementById('fc-audit-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  });
+}
+
+/* Expected payout for a record. Money already received / requested / paid by the respondent per the live logs stays at face
+   value; everything unresolved takes the nightly model's expected value. A row the model doesn't list is worth $0 to it (closed:
+   city agency, voided, not pursued) unless it was filed after the run, in which case the legacy formula stands in. */
 function expectedPayoutFor(rec){
+  const F = fcLive();
+  if(F){
+    const cat = categorize(rec);
+    if(cat === 'defaulted' || cat === 'scheduled' || cat === 'open'){
+      const x = fcItemFor(rec);
+      if(x) return x.expected_payout;
+      const sub = parseDate(rec.dateSubmitted);
+      if(!(sub && sub > parseDate(F.as_of))) return 0;
+    }
+  }
+  return legacyPayoutFor(rec);
+}
+/* The app's own per-row formula (the "grand formula"): the fallback when the model file is missing or stale. */
+function legacyPayoutFor(rec){
   const cat = categorize(rec);
   if(cat === 'dead') return 0;
   if(cat === 'paid') return rec.paidToMe || rec.payout || payoutFor(rec);
   const base = (cat === 'open' || cat === 'scheduled') ? openBasePayout(rec) : payoutFor(rec);
   if(cat === 'requested' || cat === 'pifUnclaimed') return base;
-  const FS = forecastUnresolvedScale();
-  if(cat === 'defaulted') return base * defaultCollectionFor(rec) * FS;
+  if(cat === 'defaulted') return base * defaultCollectionFor(rec);
   // Build the survival model first, like the open branch below does: reading SURV while it's null
   // silently used the 0.85 fallback for any scheduled row evaluated before the first open row, so
   // the total depended on row order right after SURV was reset (a ~$2 wobble on ~$580k).
-  if(cat === 'scheduled'){ if(!SURV) buildSurvival(); return base * SURV.Q * FS; }
+  if(cat === 'scheduled'){ if(!SURV) buildSurvival(); return base * SURV.Q; }
   const inc = incidentDateOf(rec);
   const age = inc ? (Date.now() - inc.getTime()) / 86400000 : 9999;
   if(!SURV) buildSurvival();
-  return base * SURV.Q * survivalT(age) * FS;
+  return base * SURV.Q * survivalT(age);
 }
 
 /* Console-auditable breakdown of the Estimated Grand Total. */
@@ -2114,8 +2372,9 @@ function egtBreakdownText(){
   const L = {paid:'Paid', requested:'Requested', pifUnclaimed:'PIF unclaimed', defaulted:'Defaulted ×age-curve', scheduled:'Scheduled ×Q', open:'Open ×Q×T'};
   const lines = Object.keys(L).map(k => L[k] + ': ' + b[k].n + ' rows = ' + money(b[k].ev));
   const survLine = 'Q=' + (SURV.Q*100).toFixed(1) + '% · W=' + (SURV.W==null?'n/a':(SURV.W*100).toFixed(1)+'%') + ' · warp=×' + SURV.warp.toFixed(2) + ' · resolved=' + SURV.resolvedN + (SURV.dflt ? ' · default pays eventually ' + (SURV.dflt.Finf*100).toFixed(0) + '% (n=' + SURV.dflt.n + ')' : '');
-  const calLine = 'Forecast calibration ×' + forecastUnresolvedScale().toFixed(3) + ' on defaulted/scheduled/open rows (Monte Carlo model of ' + FORECAST_2026_11_28.asOfLabel + ': lifetime P50 ' + fcK(FORECAST_2026_11_28.lifetime.p50) + ', still to come P50 ' + fcK(FORECAST_2026_11_28.remaining.p50) + ')';
-  return lines.join(' · ') + '\n' + survLine + '\n' + calLine;
+  const F = fcLive();
+  const fcLine = F ? 'Unresolved rows use the nightly model of ' + F.as_of + ' (still to come ' + fcD(F.summary.expected_total) + ')' : fcBadgeText();
+  return lines.join(' · ') + '\n' + survLine + '\n' + fcLine;
 }
 /* Incident-time basis: the From clip timestamp is when the violation actually HAPPENED.
    All calendar/stats date math uses this, falling back to submission date for old rows. */
@@ -3358,6 +3617,7 @@ const HOME_COLUMNS = [
   { k:'hearingDate',     label:'Hearing Date',     extra:false, render:r => {
       if(r.hearingDate) return esc(r.hearingDate);
       if(r._rowType === 'disqualified' || r._rowType === 'dismissed') return '—';
+      const ht = fcHearingText(fcItemFor(r)); if(ht) return `<span class="est">${esc(ht)}</span>`;
       if(!EST_HEARING || EST_HEARING.avg == null) return '—';
       const sub = parseDate(r.dateSubmitted);
       if(!sub) return '—';
@@ -3371,7 +3631,10 @@ const HOME_COLUMNS = [
   { k:'hearingStatus',   label:'Hearing Status',   extra:false, render:r => esc(r.hearingStatus)||'—' },
   { k:'hearingResult',   label:'Hearing Result',   extra:false, render:r => esc(r.hearingResult)||'—' },
   { k:'paidAmount',      label:'Paid Amt',         extra:false, render:r => money(r.paidAmount) },
-  { k:'payout',          label:'My Payout',        extra:false, render:r => money(r.payout) + (r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : '') },
+  { k:'_fcEv',            label:'Expected $',       extra:false, render:r => { const x = fcItemFor(r); return x ? `<span title="${esc(x.current_stage + ' · ' + (x.top_drivers || ''))}">${money(x.expected_payout)}</span>` : '—'; } },
+  { k:'_fcP',             label:'P(any pay)',       extra:false, render:r => { const x = fcItemFor(r); return x ? Math.round(100 * x.P_any_payout) + '%' : '—'; } },
+  { k:'_fcMonth',         label:'Pay Month',        extra:false, render:r => { const x = fcItemFor(r); return x && x.expected_payment_month ? esc(fcMonthLabel(x.expected_payment_month)) : '—'; } },
+  { k:'payout',          label:'My Payout',        extra:false, render:r => fcLive() && !['paid','requested','pifUnclaimed','dead'].includes(categorize(r)) ? `<span class="est" title="Not owed yet: model expected value">~${money(expectedPayoutFor(r))} exp.</span>` + (r._selfPursue ? ' <span class="badge dataset-at">50%</span>' : '') : money(r.payout) + (r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : '') },
   { k:'_rowType',        label:'Status',           extra:false, render:r => `<span class="badge ${bucketBadgeClass(r._rowType)}">${bucketLabel(r._rowType)}</span>` },
   { k:'dateSubmitted',   label:'Date Submitted',   extra:true,  render:r => esc(r.dateSubmitted)||'—' },
   { k:'licensePlate',    label:'Plate',            extra:true,  render:r => esc(r.licensePlate)||'—' },
@@ -3444,6 +3707,8 @@ function renderHome(){
   let rows = appData.merged.slice();
   if(dsFilter) rows = rows.filter(r => normalizeDS(r.dataset) === normalizeDS(dsFilter));
   if(statusFilter) rows = rows.filter(r => r._rowType === statusFilter);
+  const stageEl = document.getElementById('home-filter-stage'), stage = stageEl ? stageEl.value : '';
+  if(stage) rows = rows.filter(r => { const x = fcItemFor(r); return !!x && x.current_stage.startsWith(stage); });
 
   if(q){
     rows = rows.map(r => ({ r, s: searchScore(r,q) })).filter(x => x.s > 0).sort((a,b)=>b.s-a.s).map(x=>x.r);
@@ -3451,6 +3716,12 @@ function renderHome(){
     const dateKeys = { incident:1, dateSubmitted:1, hearingDate:1, updatedAt:1 };
     rows.sort((a,b) => {
       let av, bv;
+      if(homeSort.key.startsWith('_fc')){
+        const val = r => { const x = fcItemFor(r); if(!x) return null; return homeSort.key === '_fcEv' ? x.expected_payout : homeSort.key === '_fcP' ? x.P_any_payout : (x.expected_payment_month || null); };
+        av = val(a); bv = val(b);
+        if(av == null || bv == null) return (av == null) - (bv == null) || tieBreak(a,b);     // unlisted rows sink either way
+        return av < bv ? -homeSort.dir : av > bv ? homeSort.dir : tieBreak(a,b);
+      }
       if(homeSort.key === 'incident'){ av = incidentDateOf(a); bv = incidentDateOf(b); }
       else if(homeSort.key.startsWith('_x:')){ const h = homeSort.key.slice(3); av = (a._extra||{})[h]; bv = (b._extra||{})[h]; }
       else { av = a[homeSort.key]; bv = b[homeSort.key]; }
@@ -3528,7 +3799,7 @@ function renderHomeStats(){
     <div class="stat-card"><div class="label">Paid</div><div class="value success">${paidCount.toLocaleString()}</div><div class="sub">${money(totalCollected)} collected</div></div>
     <div class="stat-card"><div class="label">Pending Amount</div><div class="value orange">${money(pendingAmount)}</div><div class="sub">${requestedRows.length} requested, not yet received</div></div>
     <div class="stat-card"><div class="label">Paid + Pending</div><div class="value blue">${money(paidPlusPending)}</div><div class="sub">in hand or in the pipeline</div></div>
-    <div class="stat-card" title="${esc(egtBreakdownText())}" onclick="alert(egtBreakdownText())" style="cursor:pointer;"><div class="label">Estimated Grand Total</div><div class="value orange">${money(estGrandTotal)}</div><div class="sub">hover or tap for the full breakdown · ${eligibleCount.toLocaleString()} live rows</div></div>
+    <div class="stat-card" title="${esc(egtBreakdownText())}" onclick="alert(egtBreakdownText())" style="cursor:pointer;"><div class="label">Estimated Grand Total</div><div class="value orange">${money(fcLive() ? fcLive().summary.expected_total + fcLive().summary.received_to_date : estGrandTotal)}</div><div class="sub">${fcLive() ? 'range ' + fcD(fcLive().summary.p10 + fcLive().summary.received_to_date) + ' – ' + fcD(fcLive().summary.p90 + fcLive().summary.received_to_date) : esc(fcBadgeText())} · tap for breakdown · ${eligibleCount.toLocaleString()} live rows</div></div>
     <div class="stat-card"><div class="label">By Dataset</div><div class="value blue" style="font-size:.95em;">AT ${byDataset.AT} · AT NYC ${byDataset['AT NYC']} · Alt ${byDataset.MBT}</div></div>
   `;
 }
@@ -3589,6 +3860,8 @@ function renderNewMoney(){
   const totalExpected = pendingReq.reduce((s,r) => s + r._expected, 0);
   document.getElementById('pendreq-tag').textContent = `${money(totalExpected)} expected · sorted by longest wait first`;
 
+  const ban = document.getElementById('fc-queue-banner');
+  if(ban){ const F = fcLive(); ban.style.display = F ? '' : 'none'; if(F) ban.textContent = 'DEP has paid requests dated through ' + F.queue.frontier_request_date + '; typical wait ' + Math.round(F.queue.recent_lag_days_median) + ' days.'; }
   const tbody2 = document.querySelector('#pending-req-table tbody');
   tbody2.innerHTML = pendingReq.map(r => {
     let forecastCell = '—';
@@ -3606,7 +3879,7 @@ function renderNewMoney(){
       <td>${summonsLink(r.summons)}</td><td>${esc(r.company)}</td><td>${esc(r.requestedDate)||'—'}</td>
       <td>${money(r._expected)}</td>
       <td>${r._daysWaiting>=0 ? r._daysWaiting : '—'}</td>
-      <td>${forecastCell}</td></tr>`;
+      <td>${fcLive() ? fcEtaCell(r.requestedDate) : forecastCell}</td></tr>`;
   }).join('') || `<tr><td colspan="7" class="empty">No pending requests.</td></tr>`;
 
   document.getElementById('newmoney-stats').innerHTML = `
@@ -3888,7 +4161,8 @@ function spWire(){
    EXACTLY 'paid in full' (stricter than the general New Money list's loose match — a known
    discrepancy in the old app, preserved intentionally) with no Paid/Requested log entry. */
 function buildExportGroups(){
-  const eligible = appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFullExact(r));
+  const askNow = new Set(fcRequestNow().map(a => a.summons));   // model: respondent paid (even partly), never requested
+  const eligible = appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && (isPaidInFullExact(r) || (r.summons && askNow.has(r.summons))));
   const groups = [];
   for(const dsKey of ['atnyc','at','mbt']){
     const label = DATASET_LABELS[dsKey]; // matching value — must stay the real sheet identity
@@ -4242,14 +4516,13 @@ function estimatedAnnualIncome(){
 function renderStatsAnnualIncome(){
   const el = document.getElementById('stats-annual');
   if(!el) return;
-  const F = FORECAST_2026_11_28;
-  if(new Date().getFullYear() === F.cashByYear[0].year){
-    // Same years as the Forecast panel: this year = received so far + the model's December median; later years = the model's median.
-    const recv = appData.merged.reduce((t, r) => { const d = r._rowType === 'paid' ? parseDate(r.paidDate) : null; return t + (d && d.getFullYear() === F.cashByYear[0].year ? receivedFor(r) : 0); }, 0);
-    const rows = F.cashByYear.map((c, i) => ({ y: c.year, total: c.p50 + (i === 0 ? recv : 0), text: i === 0 ? `${money(recv + c.p50)} (${money(recv)} received + ${fcK(c.p50)} model median)` : `${fcK(c.p50)} median (${fcK(c.p10)} – ${fcK(c.p90)})`, i }));
+  const F = fcLive();
+  if(F){
+    const nowY = parseDate(F.as_of).getFullYear();
+    const recv = appData.merged.reduce((t, r) => { const d = r._rowType === 'paid' ? parseDate(r.paidDate) : null; return t + (d && d.getFullYear() === nowY ? receivedFor(r) : 0); }, 0);
+    const rows = fcByYear(F).map(o => ({ y: o.year, total: o.total + (o.year === nowY ? recv : 0), text: o.year === nowY ? `${money(recv + o.total)} (${money(recv)} received + ${fcD(o.total)} expected)` : `${fcD(o.total)} expected (${fcD(o.p10)} – ${fcD(o.p90)})` }));
     const mx = Math.max(1, ...rows.map(r => r.total));
-    el.innerHTML = rows.map(r => hbar(String(r.y), r.total, mx, r.text, r.i === 0 ? 'var(--success)' : 'var(--blue)')).join('') +
-      `<p class="note">Monte Carlo model as of ${esc(F.asOfLabel)} (medians, so the years don't add to the total) · about ${fcK(F.after2032)} more after ${F.cashByYear[F.cashByYear.length - 1].year}. Not a guarantee.</p>`;
+    el.innerHTML = rows.map(r => hbar(String(r.y), r.total, mx, r.text, r.y === nowY ? 'var(--success)' : 'var(--blue)')).join('') + `<p class="note">Nightly model, as of ${esc(F.as_of)}. Not a guarantee.</p>`;
     return;
   }
   const { years, buckets, beyond, undated } = estimatedAnnualIncome();
@@ -5101,61 +5374,15 @@ function marketShare(){
   return { mine, citywide, pct: mine / citywide * 100, latest: maxThisYear };
 }
 
-/* ============================== RENDER: FORECAST ============================== */
-function fcK(n){ const a = Math.abs(n); return (n < 0 ? '-' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1000 ? Math.round(a / 1000) + 'k' : Math.round(a)); }
-function fcRangeText(o){ return fcK(o.p50) + ' (' + fcK(o.p10) + ' – ' + fcK(o.p90) + ')'; }
-// Cash-by-year chart: dot = median, whisker = P10-P90.
-function forecastChartSVG(F){
-  const rows = F.cashByYear, W = 640, H = 250, L = 46, R = 12, T = 12, B = 34;
-  const maxV = Math.max(...rows.map(r => r.p90)) * 1.08, band = (W - L - R) / rows.length;
-  const y = v => T + (H - T - B) * (1 - v / maxV), ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * maxV);
-  let g = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--dim2)">${fcK(v)}</text>`).join('');
-  rows.forEach((r, i) => {
-    const cx = L + band * (i + 0.5);
-    g += `<line x1="${cx}" x2="${cx}" y1="${y(r.p90)}" y2="${y(r.p10)}" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" opacity=".45"/>
-      <circle cx="${cx}" cy="${y(r.p50)}" r="6" fill="var(--orange2)" stroke="var(--panel)" stroke-width="2"><title>${r.label}: median ${fcK(r.p50)}, P10 ${fcK(r.p10)} – P90 ${fcK(r.p90)}</title></circle>
-      <text x="${cx}" y="${y(r.p50) - 11}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">${fcK(r.p50)}</text>
-      <text x="${cx}" y="${H - 14}" text-anchor="middle" font-size="11" fill="var(--dim)">${esc(r.label)}</text>`;
-  });
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; max-width:760px; height:auto; display:block;" role="img" aria-label="Expected cash by calendar year: median with P10 to P90 range">${g}</svg>`;
+function fcMoneyCards(coming, egt){
+  const F = fcLive();
+  const card = (label, cls, v, sub, extra) => `<div class="stat-card"${extra || ''}><div class="label">${label}</div><div class="value ${cls}">${v}</div><div class="sub">${sub}</div></div>`;
+  if(!F) return card('Realistically Coming', 'blue', money(coming), '<span class="badge fc-badge">' + esc(fcBadgeText()) + '</span>') + card('Estimated Grand Total', 'orange', money(egt), 'everything, start to finish');
+  const S = F.summary, req = (F.by_stage.find(r => /^5 /.test(r.stage)) || {}).expected || 0;
+  const legacy = appData.merged.reduce((t, r) => t + legacyPayoutFor(r), 0);
+  return card('Realistically Coming', 'blue', fcD(S.expected_total - req), 'still to come, not yet requested · model of ' + esc(F.as_of)) +
+    card('Estimated Grand Total', 'orange', fcD(S.expected_total + S.received_to_date), fcD(S.expected_total) + ' still to come (range ' + fcD(S.p10) + ' – ' + fcD(S.p90) + ') + ' + fcD(S.received_to_date) + ' received<br><span title="The app\'s own per-row formula, kept for one release to compare">legacy estimate ' + fcD(legacy) + '</span>');
 }
-function renderForecast(){
-  const el = document.getElementById('forecast-panel'); if(!el) return;
-  const F = FORECAST_2026_11_28;
-  const lowerBy = F.earlierEstimate - F.lifetime.p50;
-  const card = (l, v, sub) => `<div class="fc-card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
-  const maxSit = Math.max(...F.valueSits.map(x => x.value)), maxDrv = Math.max(...F.drivers.map(x => Math.abs(x.delta)));
-  const drivers = F.drivers.slice().sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
-  el.innerHTML = `
-    <h2>Forecast <span class="tag">as of ${esc(F.asOfLabel)}</span></h2>
-    <p class="desc">A Monte Carlo model (cohort outcomes, DEP review backlog, payout delay, tier flags, company payment history), not a guarantee. All dollars are your payout share.</p>
-    <div class="fc-grid">
-      ${card('Lifetime total (P50)', '<span style="color:var(--orange2)">' + fcK(F.lifetime.p50) + '</span>', 'P10 ' + fcK(F.lifetime.p10) + ' – P90 ' + fcK(F.lifetime.p90) + ' · probability-weighted across scenarios')}
-      ${card('Already paid to me', '<span style="color:var(--success)">' + fcK(F.paid.amount) + '</span>', F.paid.n.toLocaleString() + ' tickets')}
-      ${card('Requested, awaiting DEP', fcK(F.requested.amount), F.requested.n + ' tickets · expect ~' + Math.round(F.requested.paidShare * 100) + '% to be paid')}
-      ${card('Still to come (incl. requested)', '<span style="color:var(--blue2)">' + fcK(F.remaining.p50) + '</span>', 'P10 ' + fcK(F.remaining.p10) + ' – P90 ' + fcK(F.remaining.p90))}
-      ${card('vs my earlier estimate', fcK(F.earlierEstimate), 'this model is ~' + fcK(lowerBy) + ' (' + Math.round(100 * lowerBy / F.earlierEstimate) + '%) lower')}
-    </div>
-    <div class="fc-sub">Cash by calendar year · dot = median, whisker = P10 – P90</div>
-    ${forecastChartSVG(F)}
-    <div class="fc-note">After ${F.cashByYear[F.cashByYear.length - 1].year}: ~${fcK(F.after2032)}. The per-year medians don't add up to the total median. About ${Math.round(F.laterShare * 100)}% of what's left arrives in 2030 or later. Nothing from the 2026 filings is cash this year.</div>
-    <div class="fc-sub">Scenarios</div>
-    <div class="table-wrap"><table class="fc-table"><thead><tr><th>Scenario</th><th>Weight</th><th>Lifetime P50</th><th>What happens</th></tr></thead><tbody>
-      ${F.scenarios.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${Math.round(x.weight * 100)}%</td><td>${fcK(x.p50)}</td><td>${esc(x.note)}</td></tr>`).join('')}
-    </tbody></table></div>
-    <div class="fc-sub">What drives it · change to remaining value if…</div>
-    ${drivers.map(d => hbar(d.label, Math.abs(d.delta), maxDrv, (d.approx === 'under' ? 'under ' : '') + (d.delta < 0 ? '−' : '+') + fcK(Math.abs(d.delta)).replace('$', '$'), d.delta < 0 ? 'var(--danger)' : 'var(--success)')).join('')}
-    <div class="fc-sub">Where the remaining value sits · base scenario, mean</div>
-    ${F.valueSits.map(x => hbar(x.label, x.value, maxSit, fcK(x.value), 'var(--blue)')).join('')}
-    <div class="fc-sub">Value of one 1st-offense filing · by the company's citywide payment history</div>
-    <div class="table-wrap"><table class="fc-table"><thead><tr><th>Company type</th><th>Value per filing</th><th>Share of my unreviewed 2026 filings</th></tr></thead><tbody>
-      ${F.perFiling.map(x => `<tr><td>${esc(x.label)}</td><td>~$${x.value}</td><td>${Math.round(x.mix * 100)}%</td></tr>`).join('')}
-    </tbody></table></div>
-    <div class="fc-sub">Pipeline facts</div>
-    <ul class="fc-list">${F.pipeline.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="fc-note">The Estimated Grand Total, Realistically Coming and the Calendar / Stats estimates use the per-row formula scaled ×${forecastUnresolvedScale().toFixed(2)} on unresolved rows so they land on this model. Numbers live in <code>FORECAST_2026_11_28</code> in the page source.</div>`;
-}
-
 function renderDashboard(){
   const all = appData.merged;
   const now = Date.now();
@@ -5179,8 +5406,7 @@ function renderDashboard(){
     <div class="stat-card"><div class="label">Received To Date</div><div class="value success">${money(received)}</div>
       <div class="sub">${money(thisMo)} this month${delta===null?'':` · ${delta>=0?'▲':'▼'} ${Math.abs(delta).toFixed(0)}% vs last`}</div></div>
     <div class="stat-card"><div class="label">Requested</div><div class="value orange">${money(requested)}</div><div class="sub">confirmed, in the mail</div></div>
-    <div class="stat-card"><div class="label">Realistically Coming</div><div class="value blue">${money(coming)}</div><div class="sub">+ requested = ${fcK(FORECAST_2026_11_28.remaining.p50)} still to come (model P50, ${fcK(FORECAST_2026_11_28.remaining.p10)}&ndash;${fcK(FORECAST_2026_11_28.remaining.p90)})</div></div>
-    <div class="stat-card"><div class="label">Estimated Grand Total</div><div class="value orange">${money(egt)}</div><div class="sub">calibrated to the ${esc(FORECAST_2026_11_28.asOfLabel)} model: P50 ${fcK(FORECAST_2026_11_28.lifetime.p50)}</div></div>
+    ${fcMoneyCards(coming, egt)}
     ${ms ? `<div class="stat-card" title="Complaint numbers are sequential citywide: ${ms.citywide.toLocaleString()} were issued in the span covering your ${ms.mine.toLocaleString()} filings this year."><div class="label">Your Share of NYC</div><div class="value blue">${ms.pct.toFixed(1)}%</div><div class="sub">${ms.mine.toLocaleString()} of ~${ms.citywide.toLocaleString()} citywide filings this year</div></div>` : ''}
   `;
 
@@ -5906,6 +6132,8 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
 });
 document.getElementById('btn-really-good-refresh').addEventListener('click', runReallyGoodRefresh);
 spWire();
+fcWire();
+document.getElementById('home-filter-stage').addEventListener('change', renderHome);
 document.getElementById('btn-clear-cache').addEventListener('click', () => {
   localStorage.removeItem(LS_DATA);
   appData = { merged: [], lastRefresh: null, changeLog: [], lastDiffCount: 0 };
@@ -5932,6 +6160,7 @@ if(isFileProtocol){
   } else {
     setStatus('Loading…', true);
   }
+  fcLoad();         // nightly forecast; never blocks the sheet load
   ctLoadScores();   // company scores (company_scores.json) — the Calendar shows them too, so load at boot, not just with the Company Tiers tab
   loadAllData(!!appData.merged.length).catch(e => {
     console.error(e);
