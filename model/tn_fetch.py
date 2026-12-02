@@ -17,12 +17,24 @@ TABS = {'ATNYC': 'ATNYC', 'AT': 'AT', 'MBT': 'MBT', 'Paid': 'Paid', 'Requested':
 SOCRATA = 'https://data.cityofnewyork.us/resource/jz4z-kudi.json'
 CODES = "'BA51','BA1E','BA1F','BA1I','BA1J','BA1K','AE91','AE92','AE93','AE94','AE96','AE51','AE1E','AE1F','AE1I'"
 
+def get(url, tries=7, **kw):
+    """requests.get with retries: NYC's data server randomly answers 503 or stalls mid-download."""
+    for a in range(tries):
+        try:
+            r = requests.get(url, **kw)
+            if r.status_code < 500 and r.status_code != 429: r.raise_for_status(); return r
+            err = f'HTTP {r.status_code}'
+        except (requests.ConnectionError, requests.Timeout) as e: err = type(e).__name__
+        if a < tries - 1:
+            print(f'  retry {a + 1} after {err}'); time.sleep(min(120, 10 * 2 ** a))
+    raise RuntimeError(f'gave up on {url}: {err}')
+
 def fetch_published(url_template, gids):
     """No-login mode: the same published-sheet CSV URLs the dashboard uses.
     url_template contains {gid}; gids maps tab title -> gid (JSON)."""
     frames = {}
     for title, gid in gids.items():
-        r = requests.get(url_template.format(gid=gid), timeout=120); r.raise_for_status()
+        r = get(url_template.format(gid=gid), timeout=120)
         frames[title] = pd.read_csv(io.StringIO(r.content.decode('utf-8')), dtype=str)
     return frames
 
@@ -43,6 +55,7 @@ def fetch_sheet(creds=None, csv_dir=None, frames=None):
         elif name == 'selfpursue': df.iloc[:, :6].to_csv(f'{RAW}/selfpursue.txt', sep='|', header=False, index=False)
         else: df.to_csv(f'{RAW}/{name}.csv', index=False)
 
+PAGE = 20000
 def fetch_citywide():
     sel = 'ticket_number,respondent_last_name,violation_date,hearing_date,hearing_result,hearing_status,penalty_imposed,paid_amount,charge_1_code,violation_details,respondent_address_zip_code'
     # From ~2025 citizen-complaint tickets are issued as AE9x under "MISCELLANEOUS AGENCIES", so a DEP-only filter misses them
@@ -50,10 +63,10 @@ def fetch_citywide():
     where = f"((issuing_agency='DEP - BUREAU OF ENV. COMPLIANC' AND charge_1_code in({CODES})) OR (issuing_agency='MISCELLANEOUS AGENCIES' AND charge_1_code like 'AE9%')) AND violation_date>='2019-01-01'"
     rows, off = [], 0
     while True:
-        r = requests.get(SOCRATA, params={'$select': sel, '$where': where, '$order': 'ticket_number', '$limit': 50000, '$offset': off}, timeout=300)
-        r.raise_for_status(); j = r.json(); rows += j; print('citywide rows', len(rows))
-        if len(j) < 50000: break
-        off += 50000
+        r = get(SOCRATA, params={'$select': sel, '$where': where, '$order': 'ticket_number', '$limit': PAGE, '$offset': off}, timeout=180)
+        j = r.json(); rows += j; print('citywide rows', len(rows), flush=True)
+        if len(j) < PAGE: break
+        off += PAGE
     cw = pd.DataFrame(rows)
     det = cw.violation_details.fillna('')
     cw['plate'] = det.str.extract(r'LICENSE PLATE\s+([A-Z0-9\-]+)')[0].fillna('')
@@ -89,7 +102,7 @@ def build_citywide(cw):
 
 def fetch_weather(start='2022-10-01'):
     end = (pd.Timestamp.today() - pd.Timedelta(days=3)).strftime('%Y-%m-%d')
-    r = requests.get('https://archive-api.open-meteo.com/v1/archive', params=dict(latitude=40.75, longitude=-73.98, start_date=start, end_date=end,
+    r = get('https://archive-api.open-meteo.com/v1/archive', params=dict(latitude=40.75, longitude=-73.98, start_date=start, end_date=end,
                      daily='temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum', timezone='America/New_York', temperature_unit='fahrenheit'), timeout=120)
     d = r.json()['daily']
     pd.DataFrame({'date': d['time'], 'tmax': d['temperature_2m_max'], 'tmin': d['temperature_2m_min'], 'tmean': d['temperature_2m_mean'],
