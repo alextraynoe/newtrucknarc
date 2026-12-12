@@ -2953,6 +2953,56 @@ async function fetchPortalDetails(list){
   await Promise.all(list.map(async sm => { out[sm] = await fetchPortalDetail(sm); }));
   return out;
 }
+/* Applies one portal answer to a row. The portal is the strongest evidence there is: a paid-in-full
+   confirmation goes straight into the ledger (synchronously — localStorage), and a non-paid answer
+   never downgrades a ticket the ledger already knows is paid. quiet = the caller persists/renders
+   once at the end (snapshot path); otherwise each fix is written and rendered as it lands. */
+async function applyPortalDetail(rec, detail, pifLedger, quiet){
+  if(detail && detail.status && isPIFText(detail.status) &&
+     recordPIF(pifLedger, rec, 'portal', { status: detail.status, balanceDue: detail.balanceDue })) savePIFLedger(pifLedger);
+  const wouldDowngrade = detail && detail.status && pifLedger[rec.summons] && !isPIFText(detail.status);
+  if(!(detail && detail.status && !wouldDowngrade && detail.status !== rec.hearingStatus)) return false;
+  const beforeStatus = rec.hearingStatus || '—';
+  rec.hearingStatus = detail.status;
+  if(detail.hearingResult) rec.hearingResult = detail.hearingResult;
+  if(detail.balanceDue != null) rec.balanceDue = detail.balanceDue;
+  rec._liveConfirmed = true;
+  rec.payout = payoutFor(rec);
+  classifyRow(rec);
+  rec.offense = offenseFor(rec);
+  appData.changeLog.unshift({ ts: new Date().toISOString(), dataset: rec.dataset, summons: rec.summons, company: rec.company, type:'hearing_status', before: beforeStatus, after: rec.hearingStatus });
+  appData.changeLog = appData.changeLog.slice(0, CHANGE_LOG_CAP);
+  appData.lastDiffCount = (appData.lastDiffCount || 0) + 1;
+  SURV = null;
+  if(!quiet){
+    // awaited, not fire-and-forget — if the tab closes right after this fix is found, the write
+    // must have landed in IndexedDB already. renderAll(), not just renderChanges(): a fix changes
+    // hearingStatus, which New Money, the Home totals and Data row colors all depend on.
+    await persistCache();
+    renderAll();
+  }
+  return true;
+}
+/* The portal can't be reached from a browser (no CORS), so a scheduled GitHub job
+   (.github/workflows/portal.yml → tools/portal_snapshot.js) reads every unresolved summons off it
+   server-side — ~1,200 in about 5 seconds — and publishes one small file on the `portal-data`
+   branch. Really Good Refresh applies that first (instant); only rows missing from it, or all of
+   them when it can't be loaded, fall back to the Apps Script bridge. */
+const PORTAL_SNAPSHOT_URL = 'https://raw.githubusercontent.com/alextraynoe/newtrucknarc/portal-data/portal.json';
+async function loadPortalSnapshot(){
+  try{
+    const res = await fetchWithTimeout(PORTAL_SNAPSHOT_URL + '?t=' + Math.floor(Date.now()/60000), 15000);
+    if(!res.ok) return null;
+    const j = JSON.parse(await res.text());
+    return j && j.rows ? j : null;
+  }catch(e){ return null; }
+}
+function portalSnapshotDetail(snap, summons){
+  const k = String(summons).replace(/\D/g,'').padStart(10,'0');
+  if(!(k in snap.rows)) return undefined;
+  const v = snap.rows[k];
+  return v == null ? null : { status: v[0], balanceDue: v[1], hearingResult: v[2] };
+}
 async function runReallyGoodRefresh(){
   const btn = document.getElementById('btn-really-good-refresh');
   const wrap = document.getElementById('rgr-bar-wrap');
@@ -2971,9 +3021,36 @@ async function runReallyGoodRefresh(){
     [targets[i], targets[j]] = [targets[j], targets[i]];
   }
 
+  // Fast path: apply the scheduled portal snapshot (every unresolved summons, read server-side).
+  btn.disabled = true;
+  setStatus('Really Good Refresh — loading portal snapshot…', true);
+  const pifLedger = loadPIFLedger();
+  const snap = await loadPortalSnapshot();
+  if(snap){
+    let seen = 0, fixed = 0;
+    const left = [];
+    for(const rec of allTargets){
+      const d = portalSnapshotDetail(snap, rec.summons);
+      if(d === undefined){ left.push(rec); continue; }
+      seen++;
+      if(await applyPortalDetail(rec, d, pifLedger, true)) fixed++;
+    }
+    appData.lastRefresh = new Date().toISOString();
+    if(fixed){ await persistCache(); renderAll(); }
+    const ageMin = Math.round((Date.now() - new Date(snap.generated).getTime()) / 60000);
+    const ageTxt = ageMin < 90 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h';
+    targets = targets.filter(r => left.includes(r));
+    if(!targets.length || !CFG.portalProxy){
+      btn.disabled = false;
+      setStatus('Really Good Refresh complete', false);
+      alert(`Checked ${seen} rows against the NYC portal snapshot (taken ${ageTxt} ago).\n${fixed} were actually already resolved — totals updated.` +
+        (left.length ? `\n${left.length} rows aren't in the snapshot yet (new filings) — they're picked up on its next run.` : ''));
+      return;
+    }
+  }
+
   // Preflight: one summons first. A dead bridge used to burn ~18s per row (every proxy timing out)
   // before the run finally reported "could not be checked" for everything — say so up front instead.
-  btn.disabled = true;
   setStatus('Really Good Refresh — checking the portal connection…', true);
   const probe = await fetchPortalDetails([targets[0].summons]);
   if(probe[targets[0].summons] === undefined){
@@ -2984,7 +3061,6 @@ async function runReallyGoodRefresh(){
       : 'Really Good Refresh needs a portal proxy.\n\nThe free public proxies it used to rely on no longer work with the NYC ticket portal (corsproxy.io now requires an API key; the others time out).\n\nOne-time fix: open portal-proxy.gs in the project folder, follow the 4 setup steps at the top, then paste the web-app URL into Settings → "Portal proxy".');
     return;
   }
-  const pifLedger = loadPIFLedger();
   wrap.classList.add('active');
   let done = 0, updated = 0, failed = 0;
   const updateProgress = () => {
@@ -3005,38 +3081,7 @@ async function runReallyGoodRefresh(){
         } else {
           checkedSet.add(rec.summons);
           saveRGRProgress([...checkedSet]);
-          // The portal is the strongest evidence there is: a paid-in-full confirmation goes
-          // straight into the ledger (synchronously — localStorage), and a non-paid answer never
-          // downgrades a ticket the ledger already knows is paid.
-          if(detail && detail.status && isPIFText(detail.status) &&
-             recordPIF(pifLedger, rec, 'portal', { status: detail.status, balanceDue: detail.balanceDue })) savePIFLedger(pifLedger);
-          const wouldDowngrade = detail && detail.status && pifLedger[rec.summons] && !isPIFText(detail.status);
-          if(detail && detail.status && !wouldDowngrade && detail.status !== rec.hearingStatus){
-            const beforeStatus = rec.hearingStatus || '—';
-            rec.hearingStatus = detail.status;
-            if(detail.hearingResult) rec.hearingResult = detail.hearingResult;
-            if(detail.balanceDue != null) rec.balanceDue = detail.balanceDue;
-            rec._liveConfirmed = true;
-            rec.payout = payoutFor(rec);
-            classifyRow(rec);
-            rec.offense = offenseFor(rec);
-            updated++;
-            appData.changeLog.unshift({ ts: new Date().toISOString(), dataset: rec.dataset, summons: rec.summons, company: rec.company, type:'hearing_status', before: beforeStatus, after: rec.hearingStatus });
-            appData.changeLog = appData.changeLog.slice(0, CHANGE_LOG_CAP);
-            appData.lastDiffCount = (appData.lastDiffCount || 0) + 1;
-            SURV = null;
-            // awaited, not fire-and-forget — if the tab closes right after this fix is found,
-            // the write must have actually landed in IndexedDB already, not just been kicked off
-            await persistCache();
-            // renderAll(), not just renderChanges() — a fix here changes hearingStatus, which
-            // New Money, the Home dashboard totals, and Data table row coloring all depend on.
-            // Confirmed 8/22/2026: rendering only Changes meant a row (e.g. Andres Trucking LLC)
-            // showed up correctly in the Changes log the instant it was fixed, but New Money
-            // kept showing stale content until the whole run finished and finally called
-            // renderAll() — everything should stay visibly in sync as each fix lands, not just
-            // the one tab.
-            renderAll();
-          }
+          if(await applyPortalDetail(rec, detail, pifLedger, false)) updated++;
         }
         done++;
         updateProgress();

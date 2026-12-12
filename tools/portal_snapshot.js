@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/* Fetches every unresolved summons' status straight from the NYC ticket portal (no CORS problem
+   server-side) and writes one small JSON file the site's Really Good Refresh reads instantly.
+
+   usage: node tools/portal_snapshot.js <forecast.json> <out.json> [concurrency=40]
+
+   Summons list = every item in the nightly forecast (all unresolved filings). Output:
+   { generated, count, ok, rows: { "0223137173": [status, balanceDue, hearingResult], ... } }
+   A row the portal answers "No Record Available" is stored as null; a request that failed is left
+   out entirely so the site treats it as "unknown", not "no record". */
+const fs = require('fs');
+const [,, fcPath, outPath, conc] = process.argv;
+if(!fcPath || !outPath){ console.error('usage: portal_snapshot.js <forecast.json> <out.json> [concurrency]'); process.exit(2); }
+const CONC = +conc || 40;
+const fc = JSON.parse(fs.readFileSync(fcPath, 'utf8'));
+const list = [...new Set((fc.items || []).map(i => i.summons).filter(Boolean).map(s => String(s).padStart(10, '0')))];
+
+function parse(html){
+  if(/No Record Available/i.test(html)) return null;
+  const st = html.match(/Status of Summons\/Notice:[\s\S]{0,40}?<td>\s*([A-Z][A-Z \/]*)/i);
+  if(!st) return undefined; // page without the details section — treat as a failed read
+  const bal = html.match(/Balance Due:[\s\S]{0,60}?<td>\s*([\d,.]+)/i);
+  const res = html.match(/Hearing Result:[\s\S]{0,40}?<td[^>]*>\s*([^<]*)<\/td>/i);
+  return [st[1].trim(), bal ? parseFloat(bal[1].replace(/,/g, '')) : null, res ? res[1].trim() : null];
+}
+async function one(s){
+  const url = `https://a820-ecbticketfinder.nyc.gov/getViolationbyID.action?searchViolationObject.violationNo=${s}&searchViolationObject.searchType=violationNumber&submit=Search`;
+  for(let a = 0; a < 3; a++){
+    try{
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
+      const r = await fetch(url, { signal: ctl.signal }); clearTimeout(t);
+      if(r.ok){ const p = parse(await r.text()); if(p !== undefined) return p; }
+    }catch(e){}
+    await new Promise(r => setTimeout(r, 500 * (a + 1)));
+  }
+  return undefined;
+}
+(async () => {
+  const rows = {}; let i = 0, ok = 0; const t0 = Date.now();
+  await Promise.all(Array.from({ length: CONC }, async () => {
+    while(i < list.length){
+      const s = list[i++]; const p = await one(s);
+      if(p !== undefined){ rows[s] = p; ok++; }
+    }
+  }));
+  // refuse to publish a mostly-failed run
+  if(ok < list.length * 0.9){ console.error(`only ${ok}/${list.length} answered — not writing`); process.exit(1); }
+  fs.writeFileSync(outPath, JSON.stringify({ generated: new Date().toISOString(), count: list.length, ok, rows }));
+  console.log(`${ok}/${list.length} summonses in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+})();

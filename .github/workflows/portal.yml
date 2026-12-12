@@ -1,0 +1,23 @@
+name: portal-snapshot
+on:
+  schedule: [{cron: '*/30 * * * *'}]   # every 30 min (GitHub may delay a few minutes)
+  workflow_dispatch: {}
+permissions: {contents: write}
+concurrency: {group: portal-snapshot, cancel-in-progress: true}
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - name: Read every unresolved summons off the NYC ticket portal
+        run: node tools/portal_snapshot.js data/forecast.json portal.json 40
+      - name: Publish to the portal-data branch (single commit, no history growth)
+        run: |
+          mkdir ../pub && cp portal.json ../pub/ && cd ../pub
+          git init -q -b portal-data
+          git config user.name forecast-bot && git config user.email forecast-bot@users.noreply.github.com
+          git add portal.json && git commit -qm "portal snapshot $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" portal-data
