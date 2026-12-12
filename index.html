@@ -3040,7 +3040,7 @@ async function runReallyGoodRefresh(){
     const ageMin = Math.round((Date.now() - new Date(snap.generated).getTime()) / 60000);
     const ageTxt = ageMin < 90 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h';
     targets = targets.filter(r => left.includes(r));
-    if(!targets.length || !CFG.portalProxy){
+    {  // the snapshot is the path; the old bridge is only for when no snapshot could be loaded
       btn.disabled = false;
       setStatus('Really Good Refresh complete', false);
       alert(`Checked ${seen} rows against the NYC portal snapshot (taken ${ageTxt} ago).\n${fixed} were actually already resolved — totals updated.` +
