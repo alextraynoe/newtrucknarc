@@ -3035,8 +3035,31 @@ async function runReallyGoodRefresh(){
       seen++;
       if(await applyPortalDetail(rec, d, pifLedger, true)) fixed++;
     }
+    // Self-pursue cases keep their own status in sp.oath (OATH's dataset, which lags the portal by up to a day);
+    // the portal is the fresher word, so it updates those entries too.
+    let spFixed = 0, spSeen = 0;
+    const sp = appData.sp;
+    if(sp && sp.sheet){
+      sp.oath = sp.oath || {};
+      for(const c of spParseSheet(sp.sheet)){
+        if(!c.summons) continue;
+        const d = portalSnapshotDetail(snap, c.summons);
+        if(!d || !d.status) continue;
+        spSeen++;
+        const o = sp.oath[c.summons] || (sp.oath[c.summons] = { summons: c.summons, hearingStatus: '', hearingResult: '', hearingDate: '', penalty: 0, paidAmount: 0, balanceDue: null, decisionDate: '', violationAmount: 0, code: '' });
+        if(isPIFText(d.status) && recordPIF(pifLedger, o, 'portal', { status: d.status, balanceDue: d.balanceDue })) savePIFLedger(pifLedger);
+        if(pifLedger[c.summons] && !isPIFText(d.status)) continue; // sticky: never move a paid case backwards
+        if(d.status !== o.hearingStatus || (d.hearingResult && d.hearingResult !== o.hearingResult)){
+          o.hearingStatus = d.status;
+          if(d.hearingResult) o.hearingResult = d.hearingResult;
+          if(d.balanceDue != null) o.balanceDue = d.balanceDue;
+          o._liveConfirmed = true;
+          spFixed++;
+        }
+      }
+    }
     appData.lastRefresh = new Date().toISOString();
-    if(fixed){ await persistCache(); renderAll(); }
+    if(fixed || spFixed){ await persistCache(); renderAll(); }
     const ageMin = Math.round((Date.now() - new Date(snap.generated).getTime()) / 60000);
     const ageTxt = ageMin < 90 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h';
     targets = targets.filter(r => left.includes(r));
@@ -3044,6 +3067,7 @@ async function runReallyGoodRefresh(){
       btn.disabled = false;
       setStatus('Really Good Refresh complete', false);
       alert(`Checked ${seen} rows against the NYC portal snapshot (taken ${ageTxt} ago).\n${fixed} were actually already resolved — totals updated.` +
+        (spSeen ? `\nSelf-pursue: ${spSeen} cases checked, ${spFixed} changed.` : '') +
         (left.length ? `\n${left.length} rows aren't in the snapshot yet (new filings) — they're picked up on its next run.` : ''));
       return;
     }

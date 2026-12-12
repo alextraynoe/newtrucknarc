@@ -167,6 +167,23 @@ function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], public
     t('snapshot: button is usable again', p.$('#btn-really-good-refresh').disabled, false);
   }
 
+  // ---- 5c. snapshot also updates the Self-Pursue tab's own status ----
+  {
+    const s1 = sum(40), s2 = sum(41);
+    const snapRows = { [s1]: ['PAID IN FULL', 0, ''], [s2]: ['RESCHEDULED', 350, ''] };
+    const snapshot = { generated: new Date().toISOString(), count: 2, ok: 2, rows: snapRows };
+    const p = makePage({ rows: 5, snapshot });
+    await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 5);
+    p.win.__get('appData').sp = { sheet: [{ 'Summons Number': s1, 'Company Name': 'SP ONE' }, { 'Summons Number': s2, 'Company Name': 'SP TWO' }], oath: { [s2]: { summons: s2, hearingStatus: 'DOCKETED', hearingResult: '', hearingDate: '', penalty: 350, paidAmount: 0, balanceDue: 350 } } };
+    p.$('#btn-really-good-refresh').click();
+    await until(() => p.calls.alerts.length > 0, 10000);
+    const o = p.win.__get('appData').sp.oath;
+    t('self-pursue snapshot: summary mentions the cases', /Self-pursue: 2 cases checked, 2 changed/.test(p.calls.alerts[0] || ''), true);
+    t('self-pursue snapshot: a case not in OATH yet gets the portal status', o[s1].hearingStatus, 'PAID IN FULL');
+    t('self-pursue snapshot: an existing OATH entry is updated, keeping its amounts', [o[s2].hearingStatus, o[s2].penalty], ['RESCHEDULED', 350]);
+    t('self-pursue snapshot: paid case is in the sticky ledger as portal-confirmed', (JSON.parse(p.win.localStorage.getItem('truckNarcPIFLedger') || '{}')[s1] || {}).source, 'portal');
+  }
+
   // ---- 6. a mistyped proxy URL is reported as such ----
   {
     const p = makePage({ rows: 5, proxy: true });

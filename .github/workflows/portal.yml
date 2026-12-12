@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '20'}
       - name: Read every unresolved summons off the NYC ticket portal
+        env:
+          SHEET_CSV_URL: ${{ vars.SHEET_CSV_URL }}
         run: node tools/portal_snapshot.js data/forecast.json portal.json 40
       - name: Publish to the portal-data branch (single commit, no history growth)
         run: |

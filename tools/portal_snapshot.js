@@ -13,7 +13,36 @@ const [,, fcPath, outPath, conc] = process.argv;
 if(!fcPath || !outPath){ console.error('usage: portal_snapshot.js <forecast.json> <out.json> [concurrency]'); process.exit(2); }
 const CONC = +conc || 40;
 const fc = JSON.parse(fs.readFileSync(fcPath, 'utf8'));
-const list = [...new Set((fc.items || []).map(i => i.summons).filter(Boolean).map(s => String(s).padStart(10, '0')))];
+const norm = s => { let v = String(s == null ? '' : s).replace(/[^0-9A-Za-z]/g, '').toUpperCase(); if(/^\d{9}$/.test(v)) v = '0' + v; return v; };
+const set = new Set((fc.items || []).map(i => i.summons).filter(Boolean).map(s => String(s).padStart(10, '0')));
+
+/* Self-pursue cases live on their own published tab; pull its Summons Number column too (env
+   SHEET_CSV_URL, with {gid}, same variable the forecast job uses). Failure here must not sink the run. */
+function csvRows(t){
+  const rows = []; let row = [], f = '', q = false;
+  for(let i = 0; i < t.length; i++){
+    const c = t[i];
+    if(q){ if(c === '"'){ if(t[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if(c === '"') q = true;
+    else if(c === ','){ row.push(f); f = ''; }
+    else if(c === '\n'){ row.push(f); rows.push(row); row = []; f = ''; }
+    else if(c !== '\r') f += c;
+  }
+  if(f || row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+async function selfPursueSummonses(){
+  const tpl = process.env.SHEET_CSV_URL; if(!tpl) return [];
+  try{
+    const r = await fetch(tpl.replace('{gid}', process.env.SP_GID || '1766977092'));
+    if(!r.ok) return [];
+    const rows = csvRows(await r.text()); if(!rows.length) return [];
+    const col = rows[0].findIndex(h => /^(summons|ticket)(\s*(number|#|no\.?))?$/i.test(h.trim()));
+    if(col < 0) return [];
+    return rows.slice(1).map(x => norm(x[col])).filter(Boolean);
+  }catch(e){ return []; }
+}
+let list = [...set];
 
 function parse(html){
   if(/No Record Available/i.test(html)) return null;
@@ -36,6 +65,10 @@ async function one(s){
   return undefined;
 }
 (async () => {
+  const sp = await selfPursueSummonses();
+  for(const s of sp) set.add(s);
+  list = [...set];
+  console.log(`${list.length} summonses (${sp.length} from the Self-Pursue tab)`);
   const rows = {}; let i = 0, ok = 0; const t0 = Date.now();
   await Promise.all(Array.from({ length: CONC }, async () => {
     while(i < list.length){
