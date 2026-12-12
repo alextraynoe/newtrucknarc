@@ -2998,7 +2998,7 @@ async function loadPortalSnapshot(){
   }catch(e){ return null; }
 }
 function portalSnapshotDetail(snap, summons){
-  const k = String(summons).replace(/\D/g,'').padStart(10,'0');
+  const k = String(summons).trim().toUpperCase().padStart(10,'0'); // keys keep their letter suffix (000975331M)
   if(!(k in snap.rows)) return undefined;
   const v = snap.rows[k];
   return v == null ? null : { status: v[0], balanceDue: v[1], hearingResult: v[2] };

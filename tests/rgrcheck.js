@@ -150,7 +150,7 @@ function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], public
     const rows = {};
     for(let i = 1; i <= 20; i++) rows[sum(i).replace(/A$/, '').padStart(10, '0') + (paid.includes(sum(i)) ? '' : '')] = null;
     const snapRows = {};
-    for(let i = 1; i <= 20; i++) snapRows[String(sum(i)).replace(/\D/g, '').padStart(10, '0')] = paid.includes(sum(i)) ? ['PAID IN FULL', 0, ''] : ['HEARING SCHEDULED', 350, ''];
+    for(let i = 1; i <= 20; i++) snapRows[String(sum(i)).padStart(10, '0')] = paid.includes(sum(i)) ? ['PAID IN FULL', 0, ''] : ['HEARING SCHEDULED', 350, ''];
     const snapshot = { generated: new Date(Date.now() - 12 * 60000).toISOString(), count: 20, ok: 20, rows: snapRows };
     const p = makePage({ rows: 25, snapshot });   // 25 rows, snapshot knows 20, no bridge
     await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 25);
