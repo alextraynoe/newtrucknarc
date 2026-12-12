@@ -2580,8 +2580,22 @@ async function loadAllData(silent){
   if(CFG.enrich !== 'off'){
     // Self-Pursue's one batched OATH lookup runs alongside the main enrichment, same toggle.
     const enrichProgress = (n, total) => { if(!silent) setStatus(`Checking NYC records… ${n}/${total}`, true); };
+    const snapP = loadPortalSnapshot(); // the portal's own word (≤30 min old), fetched alongside NYC's bulk data
     await Promise.all([enrichFromNYC(merged, enrichProgress), spRefreshOath(spNext)]);
     carryForwardFailedEnrichment(merged);
+    // The bulk dataset lags the portal by up to a day (0223137173 sat on NEW ISSUANCE while the portal said
+    // PAID IN FULL), so the portal snapshot is applied on every refresh, not only by Really Good Refresh.
+    // Never moves a row off Paid in Full; the refresh's own diff logs what changed.
+    const snap = await snapP;
+    if(snap){
+      const led = loadPIFLedger();
+      for(const rec of merged){
+        if(!rec.summons || isPIFText(rec.hearingStatus)) continue;
+        const d = portalSnapshotDetail(snap, rec.summons);
+        if(d && d.status) await applyPortalDetail(rec, d, led, true, true);
+      }
+      applyPortalSnapshotSP(snap, spNext, led);
+    }
     // re-classify after enrichment in case hearing_result changed to/from "dismissed",
     // and re-derive offense tiers now that real dollar amounts are in
     for(const rec of merged){ classifyRow(rec); rec.offense = offenseFor(rec); }
@@ -2957,7 +2971,7 @@ async function fetchPortalDetails(list){
    confirmation goes straight into the ledger (synchronously — localStorage), and a non-paid answer
    never downgrades a ticket the ledger already knows is paid. quiet = the caller persists/renders
    once at the end (snapshot path); otherwise each fix is written and rendered as it lands. */
-async function applyPortalDetail(rec, detail, pifLedger, quiet){
+async function applyPortalDetail(rec, detail, pifLedger, quiet, noLog){
   if(detail && detail.status && isPIFText(detail.status) &&
      recordPIF(pifLedger, rec, 'portal', { status: detail.status, balanceDue: detail.balanceDue })) savePIFLedger(pifLedger);
   const wouldDowngrade = detail && detail.status && pifLedger[rec.summons] && !isPIFText(detail.status);
@@ -2970,9 +2984,11 @@ async function applyPortalDetail(rec, detail, pifLedger, quiet){
   rec.payout = payoutFor(rec);
   classifyRow(rec);
   rec.offense = offenseFor(rec);
-  appData.changeLog.unshift({ ts: new Date().toISOString(), dataset: rec.dataset, summons: rec.summons, company: rec.company, type:'hearing_status', before: beforeStatus, after: rec.hearingStatus });
-  appData.changeLog = appData.changeLog.slice(0, CHANGE_LOG_CAP);
-  appData.lastDiffCount = (appData.lastDiffCount || 0) + 1;
+  if(!noLog){ // the normal refresh's own diff logs the change; only a button press logs it here
+    appData.changeLog.unshift({ ts: new Date().toISOString(), dataset: rec.dataset, summons: rec.summons, company: rec.company, type:'hearing_status', before: beforeStatus, after: rec.hearingStatus });
+    appData.changeLog = appData.changeLog.slice(0, CHANGE_LOG_CAP);
+    appData.lastDiffCount = (appData.lastDiffCount || 0) + 1;
+  }
   SURV = null;
   if(!quiet){
     // awaited, not fire-and-forget — if the tab closes right after this fix is found, the write
@@ -3002,6 +3018,30 @@ function portalSnapshotDetail(snap, summons){
   if(!(k in snap.rows)) return undefined;
   const v = snap.rows[k];
   return v == null ? null : { status: v[0], balanceDue: v[1], hearingResult: v[2] };
+}
+/* Self-pursue cases keep their own status in sp.oath (OATH's bulk dataset, up to a day behind the
+   portal); the portal is the fresher word, so the snapshot overwrites those entries. */
+function applyPortalSnapshotSP(snap, sp, pifLedger){
+  let seen = 0, fixed = 0;
+  if(!snap || !sp || !sp.sheet) return { seen, fixed };
+  sp.oath = sp.oath || {};
+  for(const c of spParseSheet(sp.sheet)){
+    if(!c.summons) continue;
+    const d = portalSnapshotDetail(snap, c.summons);
+    if(!d || !d.status) continue;
+    seen++;
+    const o = sp.oath[c.summons] || (sp.oath[c.summons] = { summons: c.summons, hearingStatus: '', hearingResult: '', hearingDate: '', penalty: 0, paidAmount: 0, balanceDue: null, decisionDate: '', violationAmount: 0, code: '' });
+    if(isPIFText(d.status) && recordPIF(pifLedger, o, 'portal', { status: d.status, balanceDue: d.balanceDue })) savePIFLedger(pifLedger);
+    if(pifLedger[c.summons] && !isPIFText(d.status)) continue; // sticky: never move a paid case backwards
+    if(d.status !== o.hearingStatus || (d.hearingResult && d.hearingResult !== o.hearingResult)){
+      o.hearingStatus = d.status;
+      if(d.hearingResult) o.hearingResult = d.hearingResult;
+      if(d.balanceDue != null) o.balanceDue = d.balanceDue;
+      o._liveConfirmed = true;
+      fixed++;
+    }
+  }
+  return { seen, fixed };
 }
 async function runReallyGoodRefresh(){
   const btn = document.getElementById('btn-really-good-refresh');
@@ -3035,29 +3075,7 @@ async function runReallyGoodRefresh(){
       seen++;
       if(await applyPortalDetail(rec, d, pifLedger, true)) fixed++;
     }
-    // Self-pursue cases keep their own status in sp.oath (OATH's dataset, which lags the portal by up to a day);
-    // the portal is the fresher word, so it updates those entries too.
-    let spFixed = 0, spSeen = 0;
-    const sp = appData.sp;
-    if(sp && sp.sheet){
-      sp.oath = sp.oath || {};
-      for(const c of spParseSheet(sp.sheet)){
-        if(!c.summons) continue;
-        const d = portalSnapshotDetail(snap, c.summons);
-        if(!d || !d.status) continue;
-        spSeen++;
-        const o = sp.oath[c.summons] || (sp.oath[c.summons] = { summons: c.summons, hearingStatus: '', hearingResult: '', hearingDate: '', penalty: 0, paidAmount: 0, balanceDue: null, decisionDate: '', violationAmount: 0, code: '' });
-        if(isPIFText(d.status) && recordPIF(pifLedger, o, 'portal', { status: d.status, balanceDue: d.balanceDue })) savePIFLedger(pifLedger);
-        if(pifLedger[c.summons] && !isPIFText(d.status)) continue; // sticky: never move a paid case backwards
-        if(d.status !== o.hearingStatus || (d.hearingResult && d.hearingResult !== o.hearingResult)){
-          o.hearingStatus = d.status;
-          if(d.hearingResult) o.hearingResult = d.hearingResult;
-          if(d.balanceDue != null) o.balanceDue = d.balanceDue;
-          o._liveConfirmed = true;
-          spFixed++;
-        }
-      }
-    }
+    const { seen: spSeen, fixed: spFixed } = applyPortalSnapshotSP(snap, appData.sp, pifLedger);
     appData.lastRefresh = new Date().toISOString();
     if(fixed || spFixed){ await persistCache(); renderAll(); }
     const ageMin = Math.round((Date.now() - new Date(snap.generated).getTime()) / 60000);
