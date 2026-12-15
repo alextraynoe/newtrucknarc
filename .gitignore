@@ -1,0 +1,15 @@
+node_modules/
+package-lock.json
+tools/cache/
+tools/streets/__pycache__/
+out/
+raw/
+work/
+app.js
+.DS_Store
+.claude/
+CLAUDE.md
+mascot_art_prompt.md
+mascot_slogans_prompt.md
+tests/app.js
+/tests/*

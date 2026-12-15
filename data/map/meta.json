@@ -1,0 +1,3 @@
+{"heat":{"asOf":"2026-12-10","tickets":353216,"points":83643,"since":"2020-01-01","note":"every DEP idling ticket + citizen-complaint (AE9x) idling ticket, placed on a street (about 95%)"},
+ "onemin":{"asOf":"2026-12-14","segments":15790,"note":"blocks where idling is limited to 1 minute: school / park blocks, per DEP's summary (NYC's adjacency text isn't machine readable)"},
+ "top":{"asOf":"2026-12-11","note":"your 10 busiest blocks by filings"}}

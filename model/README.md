@@ -9,7 +9,6 @@ pip install pandas numpy scipy scikit-learn openpyxl matplotlib requests gspread
 python3 tn_fetch.py --sheet-creds service_account.json   # or: --csv-dir <folder of exported tabs>  (pulls ALL ~370k citywide idling cases)
 TN_NOW=$(date +%F) python3 tn_backtest.py                 # ~10 min; refreshes backtest + calibration data
 TN_NOW=$(date +%F) python3 tn_forecast.py                 # forecast -> ../work/forecast.pkl
-python3 tn_report.py                                      # workbook -> ../out/TRUCKNARC_payout_forecast.xlsx
 python3 tn_ablation.py                                    # optional: lens ablations
 ```
 For `--sheet-creds`, share the sheet with a Google service account's email.
@@ -20,7 +19,7 @@ Without one, download each tab as CSV and pass `--csv-dir`.
 - `tn_model.py`: stage models (summons, dismissal, default), payment cure models (current-status, unpaid = censored), DEP queue, and the Monte Carlo.
 - `tn_backtest.py`: cutoffs 2024-07 to 2026-06. Compares the stage model, a direct dollar model (gradient boosting) and a naive baseline. Also writes Brier scores and calibration.
 - `tn_ablation.py`: drops one lens at a time and tests on holdout.
-- `tn_forecast.py` / `tn_report.py`: final forecast and workbook.
+- `tn_forecast.py`: final forecast.
 
 ## Key assumptions (also in the workbook's Assumptions tab)
 - DEP pays 25% × min(amount the respondent actually paid, penalty). This was checked against all 927 Paid rows.

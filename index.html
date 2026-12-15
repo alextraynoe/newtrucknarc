@@ -362,6 +362,30 @@
     .grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));}
     header{flex-direction:column; align-items:flex-start; gap:10px;}
   }
+
+.map-toolbar{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 10px;font-size:13px}
+.map-toolbar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.map-key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 2px 0 6px;vertical-align:middle}
+.city-map{height:min(720px,72vh);min-height:380px;border-radius:9px;overflow:hidden;background:#eef1f5}
+.city-map .empty{padding:30px;text-align:center}
+
+.today-card{border-radius:18px;padding:16px 18px;margin-bottom:14px;color:#fff;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#121a45 0%,#431f80 55%,#8c2e73 100%);box-shadow:0 6px 18px rgba(40,20,90,.25)}
+.today-card::after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.07);right:-60px;top:-110px;pointer-events:none}
+.tc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:1}
+.tc-count b{display:block;font-size:64px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.tc-count span,.tc-rate span{font-size:13px;font-weight:500;color:rgba(255,255,255,.72)}
+.tc-rate{text-align:center}.tc-rate b{display:block;font-size:34px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
+.tc-mascot{width:130px;height:auto;max-height:136px;object-fit:contain;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.tc-score{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;position:relative;z-index:1;font-size:13px}
+.ds-chip{display:inline-block;padding:2px 9px;border-radius:99px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid rgba(255,255,255,.35)}
+.tc-notes{color:rgba(255,255,255,.78)}
+.tc-outlook{display:flex;gap:6px;margin-top:10px;position:relative;z-index:1;overflow-x:auto}
+.tc-day{flex:1 0 62px;background:rgba(255,255,255,.1);border-radius:10px;padding:6px 4px;text-align:center;font-size:11px}
+.tc-day.today{outline:2px solid rgba(255,255,255,.55)}
+.tc-day .dn{opacity:.8;font-weight:600}.tc-day .tm{opacity:.85;font-variant-numeric:tabular-nums}
+.tc-day .ds-chip{margin:3px 0;font-size:13px;padding:1px 8px}
+@media(max-width:560px){.tc-count b{font-size:48px}.tc-mascot{width:100px}.tc-rate b{font-size:26px}}
 </style>
 </head>
 <body>
@@ -403,6 +427,7 @@
 
   <!-- DASHBOARD (new home) -->
   <section class="tab-content active" id="tab-dash">
+    <div id="today-card"></div>
     <div class="grid" id="dash-money"></div>
     <div class="panel">
       <h2>Stuff <span class="tag" id="dash-queue-tag"></span></h2>
@@ -797,11 +822,17 @@
 
   <section class="tab-content" id="tab-map">
     <div class="panel">
-      <h2>Map <span class="tag">Google My Maps</span></h2>
-      <p class="desc">Embedded from your My Maps map. Edit the map itself directly on
-        <a href="https://www.google.com/maps/d/edit" target="_blank" rel="noopener">google.com/maps/d</a> —
-        changes there show up here on next load. Change which map is embedded in Settings.</p>
-      <iframe id="map-embed" src="" width="100%" height="700" style="border:0; border-radius:9px;" loading="lazy"></iframe>
+      <h2>Map <span class="tag" id="map-tag">citywide tickets · 1-minute blocks · your filings</span></h2>
+      <p class="desc" id="map-desc">Where idling tickets actually get written across the city, which blocks only allow <b>1 minute</b> (school and park blocks),
+        and where your own filings are. Your old <a id="map-mymaps" href="#" target="_blank" rel="noopener">Google My Map</a> is still there if you want it.</p>
+      <div class="map-toolbar">
+        <label><input type="checkbox" id="map-heat" checked> Ticket heat map</label>
+        <label><input type="checkbox" id="map-onemin" checked> 1-minute blocks <span class="map-key"><i style="background:#7a3cf0"></i>school <i style="background:#1f9d55"></i>park</span></label>
+        <label><input type="checkbox" id="map-top"> My top 10 blocks</label>
+        <label><input type="checkbox" id="map-mine"> My filings <span class="map-key"><i style="background:#2e9e4f"></i>paid <i style="background:#e0a800"></i>requested <i style="background:#3d7cc9"></i>open <i style="background:#d9534f"></i>out</span></label>
+      </div>
+      <div id="city-map" class="city-map"><div class="empty">Open this tab to load the map…</div></div>
+      <p class="desc" id="map-note" style="margin-top:8px;"></p>
     </div>
   </section>
 
@@ -908,7 +939,7 @@
     <ul>
       <li><b>Pending Amount</b> — expected payout summed across everything currently in Requested status (asked for, not yet received). Rows with no dollar amount on file assume the standard $87.50.</li>
       <li><b>Paid + Pending</b> — money in hand plus money actively in the pipeline.</li>
-      <li><b>Estimated Grand Total</b> — money received plus the nightly model's expected money still to come, with its 80% range. The "legacy estimate" under it is the old per-row formula, kept for comparison.</li>
+      <li><b>Estimated Grand Total</b> — money received plus the nightly model's expected money still to come, with its 80% range.</li>
     </ul>
 
     <h4>Complaints without a summons yet</h4>
@@ -2874,36 +2905,20 @@ function reconcilePIFLedger(merged, prev, changeLog){
   return restored;
 }
 
-/* ============================== "REALLY GOOD REFRESH" ============================== */
-/* Live-checks every "white" row — rowClass(rec) === '' — against the real-time ECB
-   ticket-finder portal (a820-ecbticketfinder.nyc.gov) instead of trusting the bulk jz4z-kudi
-   dataset, which has been repeatedly confirmed to sit wrong for YEARS on already-resolved
-   tickets — not just a day behind (see CLAUDE.md, 8/22/2026: 000742034Z's hearing was in
-   March 2023 and the bulk dataset still shows it DEFAULTED today, while the portal shows
-   PAID IN FULL / $0 balance). "White" means: has a hearing date, and isn't already tagged
-   paid/requested/dismissed/disqualified/submitted in your own tracking — the same visual rule
-   the Data tab's row coloring uses, so what gets checked here is exactly what you'd see as an
-   unhighlighted row. Covers defaulted rows, rows NYC already shows paid-in-full that you
-   haven't logged yet, and any other reviewed-but-untracked status. Excludes 'open' rows (no
-   hearing yet — nothing to check). The portal only supports one summons per request (no bulk
-   mode like jz4z-kudi's $where...in()), so checking everything would take too long even scoped
-   this way; runs with bounded concurrency through the same CORS-proxy fallback chain fetchCSV
-   uses, since the portal sets no CORS headers (confirmed via curl: no
-   Access-Control-Allow-Origin on either GET or POST). The endpoint is a GET-friendly Struts
-   action — `?searchViolationObject.violationNo=X&searchViolationObject.searchType=
-   violationNumber` returns the exact same detail page the "New Search" form POSTs to.
-
-   Resumable: which summonses were already checked in the current pass is tracked in
-   localStorage (cheap to write on every row, unlike the full appData cache) separately from
-   the main IndexedDB persistence. If the page closes mid-run, the next click picks up with
-   whatever's left instead of starting over; once a full pass finishes, the tracking clears so
-   the next run is a fresh randomized pass over the then-current white-row set. Fixes persist
-   and land in the Changes tab immediately as they're found, not batched until the run ends —
-   a run can take 10+ minutes and closing the tab shouldn't risk losing what it already found. */
-const PORTAL_CONCURRENCY = 8;
-const LS_RGR_PROGRESS = 'truckNarcRGRProgress';
-function loadRGRProgress(){ try{ return JSON.parse(localStorage.getItem(LS_RGR_PROGRESS) || '[]'); }catch(e){ return []; } }
-function saveRGRProgress(arr){ try{ localStorage.setItem(LS_RGR_PROGRESS, JSON.stringify(arr)); }catch(e){} }
+/* ============================== "REALLY GOOD REFRESH" ==============================
+   The bulk jz4z-kudi dataset lags the live ECB ticket portal (a820-ecbticketfinder.nyc.gov) by up to a day and
+   has sat wrong for years on some resolved tickets (CLAUDE.md, 8/22/2026), and the portal sends no CORS
+   headers, so a browser can't read it. Two server-side paths get around that, both returning the same shape
+   — { "0223137173": ["PAID IN FULL", balanceDue, hearingResult] | null } — and both applied through the same
+   code (applyPortalDetail / applyPortalSnapshotSP, which also keep "Paid in Full" sticky):
+     1. SNAPSHOT  — a scheduled GitHub job (.github/workflows/portal.yml → tools/portal_snapshot.js) reads every
+        unresolved summons off the portal and publishes one file on the `portal-data` branch. Applied on every
+        normal refresh and first thing on the button. Instant, but GitHub's scheduler can leave it hours old.
+     2. LIVE BRIDGE — portal-proxy.gs, a small Google Apps Script web app Alex owns (URL = DEFAULTS.portalProxy,
+        Settings → "Portal proxy"): ?s=A,B,C returns the parsed status of up to 40 summonses, fetched in
+        parallel server-side. The button uses it for every still-white row and every Self-Pursue case, so a
+        PAID IN FULL it reports is the portal's word right now. If it's down the button says so and keeps what the
+        snapshot gave it. */
 function parsePortalDetail(html){
   if(/No Record Available/i.test(html)) return null; // genuinely not found on the portal
   const statusM = html.match(/Status of Summons\/Notice:[\s\S]{0,40}?<td>\s*([A-Z][A-Z \/]*)/i);
@@ -2916,55 +2931,26 @@ function parsePortalDetail(html){
     hearingResult: resultM ? resultM[1].trim() : null
   };
 }
-/* The portal sets no CORS headers, so the browser can only reach it through a bridge. The public
-   bridges died one by one (11/6/2026: corsproxy.io now answers 401 "valid API key required",
-   codetabs/allorigins time out against the portal), so the primary path is a tiny Google Apps
-   Script web app Alex owns (portal-proxy.gs): `?s=A,B,C` returns {summons: portalHTML|null} for up
-   to PORTAL_PROXY_BATCH summonses per request, fetched in parallel server-side — faster than the
-   one-at-a-time public proxies ever were. Without it configured, the old public chain is still
-   tried per row as a best effort. Returns {summons: detail|null|undefined} (undefined = couldn't
-   reach it at all, null = portal has no record). */
-const PORTAL_PROXY_BATCH = 10;
-function portalUrlFor(summons){
-  return `https://a820-ecbticketfinder.nyc.gov/getViolationbyID.action?searchViolationObject.violationNo=${encodeURIComponent(summons)}&searchViolationObject.searchType=violationNumber`;
-}
-async function fetchPortalViaProxy(list){
+/* The portal's answer to one summons as the app uses it: {status, balanceDue, hearingResult} | null (no record). */
+function portalKeyOf(summons){ return String(summons == null ? '' : summons).trim().toUpperCase().padStart(10, '0'); }
+const PORTAL_PROXY_BATCH = 40, PORTAL_PROXY_PARALLEL = 4, PORTAL_PROXY_TIMEOUT_MS = 30000;
+/* Asks the bridge about a list of summonses. Returns {key: [status,bal,result] | null} for the ones it answered;
+   a summons it couldn't read is absent (unknown, not "no record"). Accepts the old bridge's raw-HTML values too. */
+async function fetchPortalViaBridge(list){
   const out = {};
-  for(const sm of list) out[sm] = undefined;
   try{
-    const res = await fetchWithTimeout(CFG.portalProxy + (CFG.portalProxy.includes('?') ? '&' : '?') + 's=' + encodeURIComponent(list.join(',')), 45000);
+    const res = await fetchWithTimeout(CFG.portalProxy + (CFG.portalProxy.includes('?') ? '&' : '?') + 's=' + encodeURIComponent(list.join(',')), PORTAL_PROXY_TIMEOUT_MS);
     if(!res.ok) return out;
     const j = JSON.parse(await res.text());
     for(const sm of list){
       if(!(sm in j)) continue;
-      out[sm] = j[sm] == null ? undefined : parsePortalDetail(j[sm]);
+      const v = j[sm];
+      if(v == null) continue;                       // the bridge couldn't read it — leave it unknown
+      if(Array.isArray(v)){ out[sm] = v; continue; }
+      const d = parsePortalDetail(String(v));       // old bridge: raw page HTML
+      if(d && d.status) out[sm] = [d.status, d.balanceDue, d.hearingResult || ''];
     }
-  }catch(e){ /* leave undefined — retried on the next resume */ }
-  return out;
-}
-async function fetchPortalDetail(summons){
-  const url = portalUrlFor(summons);
-  // No "direct" attempt — confirmed via curl this endpoint sets no CORS headers at all, so a
-  // direct browser fetch can never succeed; trying it first would only waste a round trip.
-  const attempts = [
-    () => fetchWithTimeout('https://corsproxy.io/?url=' + encodeURIComponent(url), 6000),
-    () => fetchWithTimeout('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), 6000),
-    () => fetchWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(url), 6000)
-  ];
-  for(const attempt of attempts){
-    try{
-      const res = await attempt();
-      if(!res.ok) continue;
-      const text = await res.text();
-      if(text && text.trim()) return parsePortalDetail(text);
-    }catch(e){ /* try next proxy */ }
-  }
-  return undefined; // every attempt failed to even load — distinct from null ("no record")
-}
-async function fetchPortalDetails(list){
-  if(CFG.portalProxy) return fetchPortalViaProxy(list);
-  const out = {};
-  await Promise.all(list.map(async sm => { out[sm] = await fetchPortalDetail(sm); }));
+  }catch(e){ /* unreachable / not a deployed web app — caller reports it */ }
   return out;
 }
 /* Applies one portal answer to a row. The portal is the strongest evidence there is: a paid-in-full
@@ -3050,97 +3036,74 @@ async function runReallyGoodRefresh(){
   const text = document.getElementById('rgr-bar-text');
 
   const allTargets = appData.merged.filter(r => r.summons && rowClass(r) === '');
-  if(!allTargets.length){ alert('Nothing white to check right now.'); return; }
+  const sp = appData.sp;
+  const spCases = (sp && sp.sheet) ? spParseSheet(sp.sheet).filter(c => c.summons) : [];
+  if(!allTargets.length && !spCases.length){ alert('Nothing white to check right now.'); return; }
 
-  // Resume where a previous run left off; once nothing's left, start a fresh randomized pass.
-  let checkedSet = new Set(loadRGRProgress());
-  let targets = allTargets.filter(r => !checkedSet.has(r.summons));
-  if(!targets.length){ checkedSet = new Set(); targets = allTargets.slice(); }
-  for(let i = targets.length - 1; i > 0; i--){
-    const j = Math.floor(Math.random() * (i + 1));
-    [targets[i], targets[j]] = [targets[j], targets[i]];
-  }
-
-  // Fast path: apply the scheduled portal snapshot (every unresolved summons, read server-side).
   btn.disabled = true;
-  setStatus('Really Good Refresh — loading portal snapshot…', true);
   const pifLedger = loadPIFLedger();
+  let changed = 0, spChanged = 0, spChecked = 0;
+
+  // 1. The snapshot: instant.
+  setStatus('Really Good Refresh — loading portal snapshot…', true);
   const snap = await loadPortalSnapshot();
+  let snapNote = 'no portal snapshot could be loaded';
   if(snap){
-    let seen = 0, fixed = 0;
-    const left = [];
     for(const rec of allTargets){
       const d = portalSnapshotDetail(snap, rec.summons);
-      if(d === undefined){ left.push(rec); continue; }
-      seen++;
-      if(await applyPortalDetail(rec, d, pifLedger, true)) fixed++;
+      if(d && await applyPortalDetail(rec, d, pifLedger, true)) changed++;
     }
-    const { seen: spSeen, fixed: spFixed } = applyPortalSnapshotSP(snap, appData.sp, pifLedger);
-    appData.lastRefresh = new Date().toISOString();
-    if(fixed || spFixed){ await persistCache(); renderAll(); }
+    const r = applyPortalSnapshotSP(snap, sp, pifLedger); spChanged += r.fixed;
     const ageMin = Math.round((Date.now() - new Date(snap.generated).getTime()) / 60000);
-    const ageTxt = ageMin < 90 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h';
-    targets = targets.filter(r => left.includes(r));
-    {  // the snapshot is the path; the old bridge is only for when no snapshot could be loaded
-      btn.disabled = false;
-      setStatus('Really Good Refresh complete', false);
-      alert(`Checked ${seen} rows against the NYC portal snapshot (taken ${ageTxt} ago).\n${fixed} were actually already resolved — totals updated.` +
-        (spSeen ? `\nSelf-pursue: ${spSeen} cases checked, ${spFixed} changed.` : '') +
-        (left.length ? `\n${left.length} rows aren't in the snapshot yet (new filings) — they're picked up on its next run.` : ''));
-      return;
-    }
+    snapNote = 'snapshot from ' + (ageMin < 90 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h') + ' ago';
   }
 
-  // Preflight: one summons first. A dead bridge used to burn ~18s per row (every proxy timing out)
-  // before the run finally reported "could not be checked" for everything — say so up front instead.
-  setStatus('Really Good Refresh — checking the portal connection…', true);
-  const probe = await fetchPortalDetails([targets[0].summons]);
-  if(probe[targets[0].summons] === undefined){
-    btn.disabled = false;
-    setStatus('Really Good Refresh — portal unreachable', false);
-    alert(CFG.portalProxy
-      ? 'Could not reach the NYC ticket portal through your portal proxy.\n\nCheck the URL in Settings → "Portal proxy" (it should end in /exec) and that the Apps Script web app is deployed with access set to "Anyone".'
-      : 'Really Good Refresh needs a portal proxy.\n\nThe free public proxies it used to rely on no longer work with the NYC ticket portal (corsproxy.io now requires an API key; the others time out).\n\nOne-time fix: open portal-proxy.gs in the project folder, follow the 4 setup steps at the top, then paste the web-app URL into Settings → "Portal proxy".');
-    return;
-  }
-  wrap.classList.add('active');
-  let done = 0, updated = 0, failed = 0;
-  const updateProgress = () => {
-    fill.style.width = (done/targets.length*100).toFixed(0) + '%';
-    text.textContent = `${done} / ${targets.length}${updated ? ' · ' + updated + ' fixed' : ''}`;
-  };
-  updateProgress();
-  let idx = 0;
-  const chunkSize = CFG.portalProxy ? PORTAL_PROXY_BATCH : 1;
-  async function worker(){
-    while(idx < targets.length){
-      const chunk = targets.slice(idx, idx + chunkSize); idx += chunk.length;
-      const details = await fetchPortalDetails(chunk.map(r => r.summons));
-      for(const rec of chunk){
-        const detail = details[rec.summons];
-        if(detail === undefined){
-          failed++; // not marked checked — retried on the next resume
-        } else {
-          checkedSet.add(rec.summons);
-          saveRGRProgress([...checkedSet]);
-          if(await applyPortalDetail(rec, detail, pifLedger, false)) updated++;
-        }
-        done++;
-        updateProgress();
+  // 2. The live bridge: every row that is still white after the snapshot, plus the Self-Pursue cases.
+  let liveAsked = 0, liveAnswered = 0, bridgeNote = '';
+  if(CFG.portalProxy){
+    const whiteNow = allTargets.filter(r => rowClass(r) === '');
+    const asked = [...new Set([...whiteNow.map(r => portalKeyOf(r.summons)), ...spCases.map(c => portalKeyOf(c.summons))])];
+    liveAsked = asked.length;
+    wrap.classList.add('active');
+    let done = 0;
+    const progress = () => { fill.style.width = (done / asked.length * 100).toFixed(0) + '%'; text.textContent = `live ${done} / ${asked.length}`; };
+    setStatus('Really Good Refresh — checking the live portal…', true); progress();
+    const live = { rows: {} };
+    const batches = []; for(let i = 0; i < asked.length; i += PORTAL_PROXY_BATCH) batches.push(asked.slice(i, i + PORTAL_PROXY_BATCH));
+    let bi = 0;
+    await Promise.all(Array.from({ length: Math.min(PORTAL_PROXY_PARALLEL, batches.length) }, async () => {
+      while(bi < batches.length){
+        const list = batches[bi++];
+        const got = await fetchPortalViaBridge(list);
+        for(const k of Object.keys(got)){ live.rows[k] = got[k]; liveAnswered++; }
+        done += list.length; progress();
       }
+    }));
+    wrap.classList.remove('active');
+    if(liveAnswered){
+      for(const rec of allTargets){
+        const d = portalSnapshotDetail(live, rec.summons);
+        if(d && await applyPortalDetail(rec, d, pifLedger, true)) changed++;
+      }
+      const r = applyPortalSnapshotSP(live, sp, pifLedger); spChanged += r.fixed; spChecked = r.seen;
     }
+    if(!liveAnswered) bridgeNote = 'The live portal check is not available right now (the Google Apps Script bridge did not answer — see portal-proxy.gs: Deploy → Manage deployments → New version).';
+    else if(liveAnswered < liveAsked) bridgeNote = (liveAsked - liveAnswered) + ' summonses the portal did not answer for.';
+  } else {
+    bridgeNote = 'The live portal check is off (Settings → Portal proxy).';
   }
-  await Promise.all(Array.from({length: Math.min(CFG.portalProxy ? 3 : PORTAL_CONCURRENCY, Math.ceil(targets.length / chunkSize))}, worker));
 
-  if(checkedSet.size >= allTargets.length) saveRGRProgress([]); // full pass done — reset for next time
-  const leftForNextTime = allTargets.length - checkedSet.size;
   appData.lastRefresh = new Date().toISOString();
-  btn.disabled = false;
-  wrap.classList.remove('active');
-  persistCache();
+  SURV = null;
+  await persistCache();
   renderAll();
-  setStatus(failed >= done && done ? 'Really Good Refresh — nothing could be checked' : 'Really Good Refresh complete', false);
-  alert(`Checked ${done} rows against the live NYC portal${leftForNextTime > 0 ? ` (${leftForNextTime} left for next time)` : ' — full pass complete'}.\n${updated} were actually already resolved — totals updated.${failed ? '\n' + failed + ' could not be checked (network issue) — they\'ll retry next run.' : ''}`);
+  btn.disabled = false;
+  setStatus(liveAnswered ? 'Really Good Refresh complete (live)' : 'Really Good Refresh complete', false);
+  alert((liveAnswered ? `Checked ${liveAnswered} of ${liveAsked} summonses against the live NYC portal` + (snap ? ` (plus ${snapNote}).` : '.')
+                      : (snap ? `Applied the ${snapNote}.` : 'Nothing could be checked — ' + snapNote + '.')) +
+    `\n${changed} rows were actually already resolved — totals updated.` +
+    (spCases.length ? `\nSelf-pursue: ${spCases.length} cases, ${spChanged} changed.` : '') +
+    (bridgeNote ? '\n' + bridgeNote : ''));
 }
 
 /* IndexedDB key-value store: the real fix for the storage-trim problem. localStorage caps at
@@ -5430,10 +5393,385 @@ function goToTab(name){
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
-// Static (not data-driven) — the Map tab just embeds the configured Google My Maps map,
-// so this only needs to run once at boot and again whenever the mid changes in Settings.
-function renderMapEmbed(){
-  document.getElementById('map-embed').src = 'https://www.google.com/maps/d/embed?mid=' + encodeURIComponent(CFG.mapMid);
+/* ============================== TODAY CARD: DAY SCORE + MASCOT ==============================
+   Ported from the iOS app (DayScoreService.swift / TodayMascot.swift) so both read the same model.
+   DAY SCORE (0-100) = how promising a day looks for finding idling trucks, from the forecast and the calendar:
+   a log-linear fit on your own 318 weekday filming days (temperature does almost all of it — cold and very hot
+   beat mild; rain -3%/-13%; holidays and weekends are low), turned into a percentile of the days you actually work
+   (data/day_score_model.json, refit with tools/day_score/). Honest skill is modest (≈13% of day-to-day variation).
+   MASCOT: 15 situations (assets/mascot/mascot_NN.png, slogan baked into each image); every mood that is true right now
+   is listed most-notable first and the card shows one of the top three — tap him for the next. */
+let DS = { model: null, days: [], failed: false, at: 0 };
+const DS_CACHE_KEY = 'truckNarcDayScore', DS_TTL_MS = 30 * 60000;
+function dsDayNumber(key){ const p = key.split('-').map(Number); return Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000); }
+/* One weather day → {score, weather, notes}, or null. w = {date, tmaxF, tminF, precipMM, snowCM, windKmh, rainHours, workMM, code} */
+function dsScoreDay(model, w){
+  if(!model || !model.zQuantiles || !model.zQuantiles.length || !w || !w.date) return null;
+  const p = w.date.split('-').map(Number), dn = dsDayNumber(w.date);
+  const doy = dn - dsDayNumber(p[0] + '-01-01') + 1;
+  const wd = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() + 1;      // 1 = Sunday … 7 = Saturday
+  const dow = (wd + 5) % 7;                                                  // Monday = 0, as in the fit
+  const md = p[1] * 100 + p[2];
+  let dist = 99; for(const hd of (model.holidays || [])) dist = Math.min(dist, Math.abs(dsDayNumber(hd) - dn));
+  const t = (w.tmaxF - 60) / 20, lowF = w.tminF != null ? w.tminF : w.tmaxF - 15, tl = (lowF - 45) / 20;
+  const clamp01 = x => Math.min(Math.max(x, 0), 1);
+  const f = {
+    s1: Math.sin(2 * Math.PI * doy / 365.25), c1: Math.cos(2 * Math.PI * doy / 365.25),
+    s2: Math.sin(4 * Math.PI * doy / 365.25), c2: Math.cos(4 * Math.PI * doy / 365.25),
+    tmax: t, tmax2: t * t, tmin: tl, tmin2: tl * tl,
+    rain: (w.workMM != null ? w.workMM : w.precipMM) > 2.5 ? 1 : 0,
+    heavy: clamp01(((w.rainHours || 0) - 4) / 5) * clamp01(((w.workMM || 0) - 6) / 18) * 2, snow: w.snowCM > 0.5 ? 1 : 0,
+    wind: (w.windKmh * 0.621 - 12) / 10,
+    hol0: dist === 0 ? 1 : 0, hol1: dist === 1 ? 1 : 0, xmas: (md >= 1222 || md <= 102) ? 1 : 0
+  };
+  for(let d = 1; d <= 6; d++) f['dow' + d] = dow === d ? 1 : 0;
+  let z = 0; for(const k of Object.keys(model.coef)) z += model.coef[k] * (f[k] || 0);
+  const q = model.zQuantiles;
+  let pct = 1;
+  if(z <= q[0]) pct = 0; else if(z < q[q.length - 1]){
+    let lo = 0, hi = q.length - 1;
+    while(hi - lo > 1){ const m = (lo + hi) >> 1; if(q[m] <= z) lo = m; else hi = m; }
+    const span = q[hi] - q[lo];
+    pct = (lo + (span > 0 ? (z - q[lo]) / span : 0)) / (q.length - 1);
+  }
+  let s = Math.min(100, Math.round(100 * pct / model.topFraction));
+  const wq = model.workedQuantiles;     // v6: judge the day against the days you actually work
+  if(wq && wq.length === 201){
+    const floorZ = wq[6], base = model.floorScore != null ? model.floorScore : 35;
+    if(z < floorZ) s = Math.round(base * Math.max(0, 1 - (floorZ - z) / (model.floorSpan != null ? model.floorSpan : 0.5)));
+    else {
+      let lo = 0, hi = wq.length - 1;
+      if(z >= wq[hi]) lo = hi; else while(hi - lo > 1){ const m = (lo + hi) >> 1; if(wq[m] <= z) lo = m; else hi = m; }
+      const pp = (lo / 200 - 0.03) / 0.97;
+      s = Math.round(base + (100 - base) * Math.min(1, Math.max(0, pp) / (model.topShare != null ? model.topShare : 0.95)));
+    }
+  }
+  const r0 = Math.round, notes = [];
+  if(w.tmaxF <= 40) notes.push('Cold (' + r0(w.tmaxF) + '°F high) — more engines left running');
+  else if(w.tmaxF >= 88) notes.push('Hot (' + r0(w.tmaxF) + '°F high) — air conditioning running');
+  else if(w.tmaxF >= 55 && w.tmaxF <= 80) notes.push('Mild (' + r0(w.tmaxF) + '°F high) — your slowest weather');
+  else notes.push(r0(w.tmaxF) + '°F high');
+  if(w.tminF != null) notes.push('Morning low ' + r0(w.tminF) + '°F');
+  if(w.snowCM > 0.5) notes.push('Snow expected');
+  else if((w.rainHours || 0) >= 8 && (w.workMM || 0) >= 12) notes.push('Rain most of the workday — hard to work');
+  else if((w.workMM || 0) > 10) notes.push('Heavy rain, but not all day');
+  else if((w.workMM != null ? w.workMM : w.precipMM) > 2.5) notes.push('Rain during work hours — fewer trucks out');
+  if(dist === 0) notes.push('Holiday'); else if(dist === 1) notes.push('Day next to a holiday');
+  return { score: s, weather: w, notes };
+}
+/* red → orange → yellow → green, like the iOS chip; white text on the extremes */
+function dsColor(v){
+  const stops = [[0,[.55,.08,.12]],[25,[.82,.18,.18]],[45,[.95,.52,.14]],[62,[.98,.82,.15]],[78,[.60,.74,.22]],[95,[.10,.60,.28]]];
+  const x = Math.min(100, Math.max(0, v)); let lo = stops[0], hi = stops[stops.length - 1];
+  for(let i = 0; i < stops.length - 1; i++) if(x >= stops[i][0] && x <= stops[i+1][0]){ lo = stops[i]; hi = stops[i+1]; }
+  const t = hi[0] === lo[0] ? 0 : (x - lo[0]) / (hi[0] - lo[0]);
+  const c = [0, 1, 2].map(i => Math.round(255 * (lo[1][i] + (hi[1][i] - lo[1][i]) * t)));
+  return { fill: 'rgb(' + c.join(',') + ')', dark: x <= 28 || x >= 88 };
+}
+function dsIcon(w){
+  const c = w.code == null ? -1 : w.code;
+  if(c === 0) return '☀️'; if(c === 1 || c === 2) return '🌤️'; if(c === 3) return '☁️'; if(c === 45 || c === 48) return '🌫️';
+  if(c >= 51 && c <= 57) return '🌦️'; if((c >= 61 && c <= 65) || c === 80 || c === 81 || c === 82) return '🌧️'; if(c === 66 || c === 67) return '🌨️';
+  if((c >= 71 && c <= 77) || c === 85 || c === 86) return '❄️'; if(c >= 95 && c <= 99) return '⛈️';
+  return w.snowCM > 0.5 ? '❄️' : w.precipMM > 2.5 ? '🌧️' : '🌤️';
+}
+/* Open-Meteo hourly precipitation → rain during the 6am-6pm working day, per date */
+function dsWorkRain(times, precip){
+  const out = {};
+  for(let i = 0; i < (times || []).length; i++){
+    const t = times[i]; if(!t || t.length < 13 || i >= precip.length) continue;
+    const hr = parseInt(t.substr(11, 2), 10), pv = precip[i];
+    if(!(hr >= 6 && hr < 18) || pv == null) continue;
+    const day = t.substr(0, 10), cur = out[day] || (out[day] = { hours: 0, mm: 0 });
+    cur.mm += pv; if(pv >= 0.1) cur.hours += 1;
+  }
+  return out;
+}
+function dsParseForecast(json){
+  const d = json && json.daily; if(!d || !d.time || !d.temperature_2m_max) return null;
+  const wr = dsWorkRain((json.hourly || {}).time, (json.hourly || {}).precipitation || []);
+  const F = c => c * 9 / 5 + 32, out = [];
+  for(let i = 0; i < d.time.length; i++){
+    const hi = d.temperature_2m_max[i]; if(hi == null) continue;
+    const lo = (d.temperature_2m_min || [])[i];
+    out.push({ date: d.time[i], tmaxF: F(hi), tminF: F(lo != null ? lo : hi - 8), precipMM: (d.precipitation_sum || [])[i] || 0, snowCM: (d.snowfall_sum || [])[i] || 0,
+      windKmh: (d.windspeed_10m_max || [])[i] || 0, rainHours: (wr[d.time[i]] || {}).hours || 0, workMM: (wr[d.time[i]] || {}).mm || 0, code: (d.weathercode || [])[i] });
+  }
+  return out;
+}
+const DS_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast?latitude=40.75&longitude=-73.99&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max,weathercode&hourly=precipitation&timezone=America%2FNew_York&forecast_days=7';
+function dsApply(ws){ DS.days = ws.map(w => dsScoreDay(DS.model, w)).filter(Boolean); }
+/* Boot-time, after the first paint, never on the sheet load path: model file + cached weather → render, then a fresh forecast. */
+async function dsLoad(){
+  try{
+    if(!DS.model){
+      const r = await fetchWithTimeout('data/day_score_model.json?v=6', 20000);
+      if(r.ok) DS.model = await r.json();
+    }
+  }catch(e){}
+  if(!DS.model){ DS.failed = true; renderTodayCard(); return; }
+  try{
+    const c = JSON.parse(localStorage.getItem(DS_CACHE_KEY) || 'null');
+    if(c && c.ws){ DS.at = c.at || 0; dsApply(c.ws); renderTodayCard(); }
+  }catch(e){}
+  if(Date.now() - DS.at < DS_TTL_MS && DS.days.length) return;
+  try{
+    const res = await fetchWithTimeout(DS_FORECAST_URL, 15000);
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const ws = dsParseForecast(await res.json());
+    if(!ws || !ws.length) throw new Error('no forecast');
+    DS.at = Date.now(); DS.failed = false; dsApply(ws);
+    try{ localStorage.setItem(DS_CACHE_KEY, JSON.stringify({ at: DS.at, ws })); }catch(e){}
+  }catch(e){ DS.failed = !DS.days.length; }
+  renderTodayCard();
+}
+
+/* ---- mascot ---- */
+const MASCOT_BLANK = 1, MASCOT_STARTING = 2, MASCOT_FRESH = 3, MASCOT_STALLED = 4, MASCOT_BEHIND = 5, MASCOT_ON_PACE = 6, MASCOT_AHEAD = 7, MASCOT_ROLLING = 8,
+      MASCOT_SOLID = 9, MASCOT_BIG = 10, MASCOT_BEST = 11, MASCOT_MONEY_BUILDING = 12, MASCOT_MONEY_DAY = 13, MASCOT_REPEAT = 14, MASCOT_SPOTS = 15;
+const MASCOT_T = { solidAt: 5, bigAt: 10, moneyBuildingAt: 50, moneyDayAt: 150, differentBlocksAt: 3, freshMinutes: 20, stalledMinutes: 60 };
+function mascotPayout(offense){ return offense <= 1 ? 87.5 : offense === 2 ? 110 : 150; }   // face value: 25% of the fine by tier
+/* f = {count, minutesSinceLast|null, inLastHour, paceGap|null, expectedNow, bestDay, payout, repeatOffenders, blocks} → moods true now, most notable first */
+function mascotApplicable(f){
+  const out = [], T = MASCOT_T, band = Math.max(1, 0.2 * (f.expectedNow || 0));
+  if(f.bestDay > 0 && f.count >= T.solidAt && f.count >= 0.75 * f.bestDay) out.push(MASCOT_BEST);
+  if(f.payout > T.moneyDayAt) out.push(MASCOT_MONEY_DAY);
+  if(f.count >= T.bigAt) out.push(MASCOT_BIG);
+  if(f.count >= T.solidAt) out.push(MASCOT_SOLID);
+  if(f.paceGap != null && f.paceGap > band) out.push(MASCOT_AHEAD);
+  if(f.inLastHour >= 2) out.push(MASCOT_ROLLING);
+  if(f.minutesSinceLast != null && f.minutesSinceLast < T.freshMinutes) out.push(MASCOT_FRESH);
+  if(f.repeatOffenders >= 1) out.push(MASCOT_REPEAT);
+  if(f.blocks >= T.differentBlocksAt) out.push(MASCOT_SPOTS);
+  if(f.payout > T.moneyBuildingAt) out.push(MASCOT_MONEY_BUILDING);
+  if(f.paceGap != null && Math.abs(f.paceGap) <= band) out.push(MASCOT_ON_PACE);
+  if(f.count >= 1 && f.count <= 2) out.push(MASCOT_STARTING);
+  if(f.paceGap != null && f.paceGap < -band) out.push(MASCOT_BEHIND);
+  if(f.minutesSinceLast != null && f.minutesSinceLast >= T.stalledMinutes) out.push(MASCOT_STALLED);
+  if(f.count === 0) out.push(MASCOT_BLANK);
+  return out.length ? out : [MASCOT_BLANK];
+}
+/* Today's numbers from the sheet rows (incident time, not submission time). `now` is a Date. Pace = trucks by this time of day on
+   your recent working weekdays (5+ trucks) — needs 6 such days and a non-weekend. */
+function mascotFacts(rows, now){
+  const todayKey = localDayKey(now), byDay = {};
+  for(const r of rows){
+    const d = incidentDateOf(r); if(!d) continue;
+    const k = localDayKey(d); (byDay[k] || (byDay[k] = [])).push(d);
+  }
+  const mine = rows.filter(r => { const d = incidentDateOf(r); return d && localDayKey(d) === todayKey && d <= now; });
+  const times = mine.map(r => incidentDateOf(r));
+  const f = { count: mine.length, minutesSinceLast: null, inLastHour: 0, paceGap: null, expectedNow: 0, bestDay: 0, payout: 0, repeatOffenders: 0, blocks: 0 };
+  if(times.length){
+    f.minutesSinceLast = Math.max(0, (now - Math.max(...times)) / 60000);
+    f.inLastHour = times.filter(t => now - t >= 0 && now - t <= 3600000).length;
+  }
+  f.payout = mine.reduce((s, r) => s + mascotPayout(offenseFor(r)), 0);
+  f.repeatOffenders = mine.filter(r => offenseFor(r) >= 2).length;
+  f.blocks = new Set(mine.map(r => (r._block && (r._block.label || r._block.key || JSON.stringify(r._block))) || '').filter(Boolean)).size;
+  for(const k of Object.keys(byDay)) if(k < todayKey) f.bestDay = Math.max(f.bestDay, byDay[k].length);
+  const nowTod = now.getHours() + now.getMinutes() / 60, dow = now.getDay();
+  if(dow !== 0 && dow !== 6){
+    const cutoff = localDayKey(new Date(now.getTime() - 120 * 86400000));
+    const days = Object.keys(byDay).filter(k => k >= cutoff && k < todayKey && byDay[k].length >= 5 && !isWeekendKey(k));
+    if(days.length >= 6){
+      const upto = days.map(k => byDay[k].filter(d => d.getHours() + d.getMinutes() / 60 <= nowTod).length);
+      const total = days.reduce((s, k) => s + byDay[k].length, 0) / days.length;
+      const exp = upto.reduce((a, b) => a + b, 0) / days.length;
+      if(exp >= 0.03 * total){ f.expectedNow = exp; f.paceGap = f.count - exp; }
+    }
+  }
+  return f;
+}
+const TODAY = { tick: Math.floor(Math.random() * 30) };
+function renderTodayCard(){
+  const el = document.getElementById('today-card'); if(!el) return;
+  const now = new Date(), rows = (appData && appData.merged) || [];
+  const f = mascotFacts(rows, now), list = mascotApplicable(f);
+  const mood = list[TODAY.tick % Math.min(list.length, 3)];
+  const times = rows.map(r => incidentDateOf(r)).filter(d => d && localDayKey(d) === localDayKey(now) && d <= now).sort((a, b) => a - b);
+  const span = times.length >= 2 ? Math.max(1, (times[times.length - 1] - times[0]) / 3600000) : 0;
+  const rate = span ? (f.count / span).toFixed(1) : '—';
+  const todayKey = localDayKey(now), todayScore = DS.days.find(d => d.weather.date === todayKey);
+  const chip = (v, big) => { const c = dsColor(v); return '<span class="ds-chip" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + (big ? 'Day Score ' : '') + v + '</span>'; };
+  let scoreRow = '';
+  if(todayScore) scoreRow = '<div class="tc-score">' + chip(todayScore.score, true) + '<span>' + dsIcon(todayScore.weather) + ' ' + Math.round(todayScore.weather.tmaxF) + '° / ' + Math.round(todayScore.weather.tminF != null ? todayScore.weather.tminF : todayScore.weather.tmaxF) + '°</span><span class="tc-notes">' + esc(todayScore.notes.slice(0, 2).join(' · ')) + '</span></div>';
+  else if(DS.failed) scoreRow = '<div class="tc-score"><span class="tc-notes">Day Score unavailable (couldn\'t reach the forecast).</span></div>';
+  let outlook = '';
+  if(DS.days.length > 1){
+    outlook = '<div class="tc-outlook">' + DS.days.map(d => {
+      const p = d.weather.date.split('-').map(Number), dn = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short' });
+      return '<div class="tc-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + '</div>' + chip(d.score) +
+        '<div>' + dsIcon(d.weather) + '</div><div class="tm">' + Math.round(d.weather.tmaxF) + '° / ' + Math.round(d.weather.tminF != null ? d.weather.tminF : d.weather.tmaxF) + '°</div></div>';
+    }).join('') + '</div>';
+  }
+  const n = f.count;
+  el.innerHTML = '<div class="today-card"><div class="tc-top"><div class="tc-count"><b>' + n + '</b><span>' + (n === 1 ? 'truck so far' : 'trucks so far') + '</span></div>' +
+    '<img class="tc-mascot" id="tc-mascot" src="assets/mascot/mascot_' + String(mood).padStart(2, '0') + '.png" alt="Mascot" title="Tap for another mood">' +
+    '<div class="tc-rate"><b>' + rate + '</b><span>per hr</span></div></div>' + scoreRow + outlook + '</div>';
+  const img = document.getElementById('tc-mascot');
+  if(img) img.addEventListener('click', () => { TODAY.tick++; renderTodayCard(); });
+}
+
+/* ============================== MAP TAB ==============================
+   Leaflet map with four layers, all static files in data/map/ (built offline by tools/heat_*.js/py and
+   tools/streets/*, the same files the iOS app bundles) plus your own filings, lazy-loaded the first time the
+   tab opens — never on the sheet load path:
+     heat_points.bin  83k weighted points = every DEP + citizen-complaint (AE9x) idling ticket since 2020 (12-byte
+                      records: lat, lon, tickets as little-endian Float32), drawn log-scaled with leaflet.heat
+     onemin.bin       "ONM2": 15.8k street segments where idling is limited to 1 minute (school / park blocks)
+     places.json      5,157 schools / parks (name, info, footprint) — names for the 1-minute popups
+     fire_blocks.json your top-10 blocks by filings
+   The decoders are pure functions (mapDecodeHeat / mapDecodeOneMin) so tests can run them on the real files. */
+function mapDecodeHeat(buf){
+  const f = new Float32Array(buf, 0, Math.floor(buf.byteLength / 12) * 3);
+  const n = f.length / 3, ws = new Float32Array(n);
+  let total = 0;
+  for(let i = 0; i < n; i++){ ws[i] = f[i*3+2]; total += ws[i]; }
+  const sorted = Array.from(ws).sort((x, y) => x - y);
+  const wmax = Math.max(1, sorted[Math.floor(n * 0.995)] || 1);   // 99.5th percentile, so a few giant points don't flatten the rest
+  const pts = new Array(n);
+  for(let i = 0; i < n; i++) pts[i] = [f[i*3], f[i*3+1], Math.min(1, Math.log1p(ws[i]) / Math.log1p(wmax))];
+  return { pts, total: Math.round(total), n };
+}
+function mapDecodeOneMin(buf){
+  const dv = new DataView(buf);
+  if(buf.byteLength < 8 || String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'ONM2') return [];
+  const n = dv.getUint32(4, true), segs = [];
+  let o = 8;
+  for(let i = 0; i < n && o < buf.byteLength; i++){
+    const kind = dv.getUint8(o), c = dv.getUint8(o + 1), np = dv.getUint8(o + 2); o += 3;
+    const places = [];
+    for(let k = 0; k < np; k++){ places.push(dv.getUint16(o, true)); o += 2; }
+    const pts = []; let minLa = 999, maxLa = -999, minLo = 999, maxLo = -999;
+    for(let k = 0; k < c; k++){
+      const la = dv.getFloat32(o, true), lo = dv.getFloat32(o + 4, true); o += 8;
+      pts.push([la, lo]);
+      if(la < minLa) minLa = la; if(la > maxLa) maxLa = la; if(lo < minLo) minLo = lo; if(lo > maxLo) maxLo = lo;
+    }
+    segs.push({ kind, places, pts, b: [minLa, maxLa, minLo, maxLo] });
+  }
+  return segs;
+}
+const MAP_REC_COLORS = { paid:'#2e9e4f', requested:'#e0a800', disqualified:'#d9534f', dismissed:'#d9534f', submitted:'#8a6cf0' };
+const MAP = { map:null, ready:false, heat:null, heatLayer:null, seg:null, oneLayer:null, places:null, placePoly:null, mineLayer:null, topLayer:null, meta:null, failed:false };
+async function mapFetchBuf(name){ const r = await fetchWithTimeout('data/map/' + name + '?v=' + MAP_VERSION, 45000); if(!r.ok) throw new Error(name + ' HTTP ' + r.status); return r.arrayBuffer(); }
+async function mapFetchJSON(name){ const r = await fetchWithTimeout('data/map/' + name + '?v=' + MAP_VERSION, 45000); if(!r.ok) throw new Error(name + ' HTTP ' + r.status); return r.json(); }
+const MAP_VERSION = '1';
+function loadScriptOnce(src){
+  return new Promise(res => {
+    if(document.querySelector('script[src="' + src + '"]')) return res(true);
+    const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false);
+    document.head.appendChild(s); setTimeout(() => res(false), 8000);
+  });
+}
+function renderMapEmbed(){ // the old My Maps embed is now just a link
+  const a = document.getElementById('map-mymaps');
+  if(a) a.href = 'https://www.google.com/maps/d/viewer?mid=' + encodeURIComponent(CFG.mapMid);
+}
+function mapNote(msg){ const el = document.getElementById('map-note'); if(el) el.innerHTML = msg; }
+function mapHeatRadius(z){ return Math.max(4, Math.min(26, 3 + (z - 9) * 2.2)); }
+async function mapShowHeat(on){
+  if(!MAP.map) return;
+  if(!on){ if(MAP.heatLayer) MAP.map.removeLayer(MAP.heatLayer); return; }
+  try{
+    if(!MAP.heat) MAP.heat = mapDecodeHeat(await mapFetchBuf('heat_points.bin'));
+    const okPlugin = (window.L && L.heatLayer) || await loadScriptOnce('https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js');
+    if(!okPlugin || !L.heatLayer){ mapNote('The heat layer couldn\'t load (offline?). The other layers still work.'); return; }
+    if(!MAP.heatLayer){
+      const r = mapHeatRadius(MAP.map.getZoom());
+      MAP.heatLayer = L.heatLayer(MAP.heat.pts, { radius: r, blur: Math.round(r * 0.9), max: 1.0, minOpacity: 0.12,
+        gradient: { 0.15:'#fde7b0', 0.4:'#f8b34c', 0.65:'#ee6a22', 0.85:'#c42f12', 1:'#6d0f0a' } });
+      MAP.map.on('zoomend', () => { const rr = mapHeatRadius(MAP.map.getZoom()); MAP.heatLayer.setOptions({ radius: rr, blur: Math.round(rr * 0.9) }); });
+    }
+    if(document.getElementById('map-heat').checked) MAP.heatLayer.addTo(MAP.map);
+  }catch(e){ mapNote('Couldn\'t load the heat data: ' + esc(e.message)); }
+}
+function mapOneMinColor(kind){ return kind === 3 ? '#d6336c' : (kind === 2 ? '#1f9d55' : '#7a3cf0'); }
+function mapDrawOneMin(){
+  if(!MAP.map || !MAP.seg || !MAP.oneLayer) return;
+  MAP.oneLayer.clearLayers();
+  if(MAP.map.getZoom() < 13){ mapNote('Zoom in a little (13+) to see the 1-minute blocks.'); return; }
+  const bd = MAP.map.getBounds().pad(0.1), s = bd.getSouth(), n = bd.getNorth(), w = bd.getWest(), e = bd.getEast();
+  let drawn = 0;
+  for(const g of MAP.seg){
+    if(g.b[1] < s || g.b[0] > n || g.b[3] < w || g.b[2] > e) continue;
+    if(drawn++ > 6000) break;
+    L.polyline(g.pts, { color: mapOneMinColor(g.kind), weight: 5, opacity: 0.85, renderer: MAP.canvas })
+      .on('click', ev => mapOneMinPopup(g, ev.latlng)).addTo(MAP.oneLayer);
+  }
+  mapNote('');
+}
+async function mapOneMinPopup(g, latlng){
+  try{ if(!MAP.places) MAP.places = await mapFetchJSON('places.json'); }catch(e){ MAP.places = []; }
+  const items = g.places.map(id => MAP.places[id]).filter(Boolean);
+  const html = '<b>1-minute block</b><br>' + (items.length ? items.map(pl => (pl.k === 2 ? '🌳 ' : '🎓 ') + esc(pl.n) + (pl.a ? '<br><span style="color:#777">' + esc(pl.a) + '</span>' : '')).join('<br>') : 'school / park block');
+  L.popup().setLatLng(latlng).setContent(html).openOn(MAP.map);
+  if(MAP.placePoly){ MAP.map.removeLayer(MAP.placePoly); MAP.placePoly = null; }
+  const rings = []; for(const pl of items) for(const r of (pl.r || [])) rings.push(r);
+  if(rings.length) MAP.placePoly = L.polygon(rings, { color: '#7a3cf0', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(MAP.map);
+}
+async function mapShowOneMin(on){
+  if(!MAP.map) return;
+  if(!on){ if(MAP.oneLayer) MAP.map.removeLayer(MAP.oneLayer); if(MAP.placePoly){ MAP.map.removeLayer(MAP.placePoly); MAP.placePoly = null; } mapNote(''); return; }
+  try{
+    if(!MAP.seg) MAP.seg = mapDecodeOneMin(await mapFetchBuf('onemin.bin'));
+    if(!MAP.oneLayer){ MAP.oneLayer = L.layerGroup(); MAP.map.on('moveend', mapDrawOneMin); }
+    if(document.getElementById('map-onemin').checked){ MAP.oneLayer.addTo(MAP.map); mapDrawOneMin(); }
+  }catch(e){ mapNote('Couldn\'t load the 1-minute blocks: ' + esc(e.message)); }
+}
+function mapShowMine(on){
+  if(!MAP.map) return;
+  if(MAP.mineLayer){ MAP.map.removeLayer(MAP.mineLayer); MAP.mineLayer = null; }
+  if(!on) return;
+  MAP.mineLayer = L.layerGroup();
+  let n = 0;
+  for(const r of appData.merged){
+    const la = parseFloat(r.latitude), lo = parseFloat(r.longitude);
+    if(!isFinite(la) || !isFinite(lo) || (!la && !lo)) continue;
+    n++;
+    const col = MAP_REC_COLORS[r._rowType] || '#3d7cc9';
+    L.circleMarker([la, lo], { radius: 4, color: '#fff', weight: 1, fillColor: col, fillOpacity: 0.9, renderer: MAP.canvas })
+      .bindPopup('<b>' + esc(r.company || '—') + '</b><br>' + summonsLink(r.summons, 'Complaint ' + (r.complaintNumber || '')) + ' · ' + esc(bucketLabel(r._rowType)) +
+                 (r.location ? '<br><span style="color:#777">' + esc(r.location) + '</span>' : '')).addTo(MAP.mineLayer);
+  }
+  MAP.mineLayer.addTo(MAP.map);
+  mapNote(n + ' of your filings have coordinates.');
+}
+async function mapShowTop(on){
+  if(!MAP.map) return;
+  if(MAP.topLayer){ MAP.map.removeLayer(MAP.topLayer); MAP.topLayer = null; }
+  if(!on) return;
+  try{
+    const blocks = await mapFetchJSON('fire_blocks.json');
+    MAP.topLayer = L.layerGroup();
+    for(const b of blocks) for(const line of (b.lines || []))
+      L.polyline(line, { color: '#ff7a00', weight: 8, opacity: 0.9, renderer: MAP.canvas })
+        .bindPopup('<b>#' + b.rank + ' ' + esc(b.street) + '</b> (' + esc(b.from) + '–' + esc(b.to) + ')<br>' + b.filings + ' filings on ' + b.days + ' days · est. ' + money(b.est)).addTo(MAP.topLayer);
+    if(document.getElementById('map-top').checked) MAP.topLayer.addTo(MAP.map);
+  }catch(e){ mapNote('Couldn\'t load your top blocks: ' + esc(e.message)); }
+}
+async function mapOnTab(){
+  const el = document.getElementById('city-map');
+  if(!el) return;
+  if(MAP.ready){ setTimeout(() => MAP.map.invalidateSize(), 50); if(document.getElementById('map-mine').checked) mapShowMine(true); return; }
+  if(MAP.failed) return;
+  el.innerHTML = '<div class="empty">Loading map…</div>';
+  const ok = await loadLeaflet();
+  if(!ok || !window.L){ MAP.failed = true; el.innerHTML = '<div class="empty">The map couldn\'t load (offline?). Reopen the tab to retry.</div>'; return; }
+  el.innerHTML = '';
+  MAP.map = L.map(el, { preferCanvas: true }).setView([40.735, -73.96], 11);
+  MAP.canvas = L.canvas({ padding: 0.3 });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(MAP.map);
+  MAP.ready = true;
+  try{ MAP.meta = await mapFetchJSON('meta.json'); }catch(e){ MAP.meta = null; }
+  mapNote(MAP.meta ? 'Heat map: ' + MAP.meta.heat.tickets.toLocaleString() + ' idling tickets since ' + MAP.meta.heat.since.slice(0, 4) + ' (as of ' + esc(MAP.meta.heat.asOf) + '). ' : '');
+  const wire = (id, fn) => document.getElementById(id).addEventListener('change', ev => fn(ev.target.checked));
+  wire('map-heat', mapShowHeat); wire('map-onemin', mapShowOneMin); wire('map-mine', mapShowMine); wire('map-top', mapShowTop);
+  mapShowHeat(document.getElementById('map-heat').checked);
+  mapShowOneMin(document.getElementById('map-onemin').checked);
+  mapShowTop(document.getElementById('map-top').checked);
+  mapShowMine(document.getElementById('map-mine').checked);
 }
 
 /* Market share: complaint numbers are "YYYY-NNNNN" (e.g. 2026-008145 = year 2026, sequence
@@ -5466,13 +5804,13 @@ function fcMoneyCards(coming, egt){
   const card = (label, cls, v, sub, extra) => `<div class="stat-card"${extra || ''}><div class="label">${label}</div><div class="value ${cls}">${v}</div><div class="sub">${sub}</div></div>`;
   if(!F) return card('Realistically Coming', 'blue', money(coming), '<span class="badge fc-badge">' + esc(fcBadgeText()) + '</span>') + card('Estimated Grand Total', 'orange', money(egt), 'everything, start to finish');
   const S = F.summary, req = (F.by_stage.find(r => /^5 /.test(r.stage)) || {}).expected || 0;
-  const legacy = appData.merged.reduce((t, r) => t + legacyPayoutFor(r), 0);
   return card('Realistically Coming', 'blue', fcD(S.expected_total - req), 'still to come, not yet requested · model of ' + esc(F.as_of)) +
-    card('Estimated Grand Total', 'orange', fcD(S.expected_total + S.received_to_date), fcD(S.expected_total) + ' still to come (range ' + fcD(S.p10) + ' – ' + fcD(S.p90) + ') + ' + fcD(S.received_to_date) + ' received<br><span title="The app\'s own per-row formula, kept for one release to compare">legacy estimate ' + fcD(legacy) + '</span>');
+    card('Estimated Grand Total', 'orange', fcD(S.expected_total + S.received_to_date), fcD(S.expected_total) + ' still to come (range ' + fcD(S.p10) + ' – ' + fcD(S.p90) + ') + ' + fcD(S.received_to_date) + ' received');
 }
 function renderDashboard(){
   const all = appData.merged;
   const now = Date.now();
+  renderTodayCard();
 
   // ---- money strip ----
   const received = all.reduce((s,r)=>s+receivedFor(r),0);
@@ -5869,7 +6207,7 @@ async function ctEnsureLoaded(force){
   ctState.loading = false;
   renderCompanyTiers();
 }
-function ctOnTab(name){ if(name === 'tiers'){ ctLoadScores(); ctEnsureLoaded(false); } }
+function ctOnTab(name){ if(name === 'tiers'){ ctLoadScores(); ctEnsureLoaded(false); } if(name === 'map') mapOnTab(); }
 
 /* Your side of the join: your filings grouped by the same ctKey as NYC's respondents. */
 /* Your side of the join, in two steps: group your filings by the stage-1 join key (ctLoose), then — once NYC's names and
@@ -6248,6 +6586,7 @@ if(isFileProtocol){
     setStatus('Loading…', true);
   }
   fcLoad();         // nightly forecast; never blocks the sheet load
+  dsLoad();         // day score: model file + 7-day weather; also off the load path
   ctLoadScores();   // company scores (company_scores.json) — the Calendar shows them too, so load at boot, not just with the Company Tiers tab
   loadAllData(!!appData.merged.length).catch(e => {
     console.error(e);

@@ -1,0 +1,418 @@
+[
+{
+"uid": "3af0d10748d33adc17a2a406d1db056c",
+"name": "COLLEGIATE ACADEMY FOR MATHEMATICS AND PERSONAL AWARENESS CHARTER SCHOOL",
+"boro": "BROOKLYN",
+"addr": "1962 LINDEN BOULEVARD",
+"type": "JUNIOR HIGH-INTERMEDIATE-MIDDLE SCHOOL - CHARTER",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "e8d8dd44f032acce498b91465de61b18",
+"name": "KWENDA COLLEGIATE GIRLS CHARTER SCHOOL",
+"boro": "MANHATTAN",
+"addr": "99 WALL ST - #4487",
+"type": "CHARTER SCHOOL",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "0c52972b296482de31e57bf54696caba",
+"name": "JESUS LOVES THE ANGELS #2 DAYCARE",
+"boro": "BRONX",
+"addr": "1500 MORRIS AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "0cae08404b1a075f952565155ab526c1",
+"name": "B'ABOVE E49TH STREET",
+"boro": "BROOKLYN",
+"addr": "771 EAST 49 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "125381d9aed25189f1efdac50b7bfd51",
+"name": "DEZZENTERPRISE LLC",
+"boro": "BROOKLYN",
+"addr": "3524 NEPTUNE AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "12ee0d54014d4dcfbef4104aa7e627f7",
+"name": "PROSPECT FAMILY RESIDENCE",
+"boro": "BRONX",
+"addr": "730 KELLY STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "16da424f59d69cbdfdbf45d39a80ef67",
+"name": "THE LITTLE HOUSE OF THE DREAMS 3K",
+"boro": "BRONX",
+"addr": "1234 ARNOW AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "212eb5ecbf68ce272086ee24b668bbdf",
+"name": "REGINA'S DAYCARE",
+"boro": "BROOKLYN",
+"addr": "89 BERGEN STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "2e43493ee2e135910e8c62a0059a2b87",
+"name": "SARATOGA FAMILY RESIDENCE",
+"boro": "QUEENS",
+"addr": "175-15 ROCKAWAY BOULEVARD",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "30f0ba426aa6282362bc301412532969",
+"name": "IMAGINARIUM CHILD LLC",
+"boro": "BROOKLYN",
+"addr": "1954 OCEAN AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "33b5186522a9b7f2b7f69f39184d3594",
+"name": "REGINA'S PLAYSCHOOL",
+"boro": "BROOKLYN",
+"addr": "296 5 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "3584f348229142e5b947549a4dcca3e2",
+"name": "RANDALL FAMILY RESIDENCE",
+"boro": "BRONX",
+"addr": "1600 RANDALL AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "3b1020cce52f11fa0a7bf8145647be4d",
+"name": "LITTLE LEADERS LIVE",
+"boro": "QUEENS",
+"addr": "107-37 118 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "4baa583e1358ca97cfa124591677fb3b",
+"name": "THE Q STUDIOLAB-46TH ST",
+"boro": "QUEENS",
+"addr": "43-12 46 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "4d72cc88ed5543457541c1f7551bf66a",
+"name": "JESUS LOVES THE ANGELS #3 DAYCARE",
+"boro": "BRONX",
+"addr": "1500 MORRIS AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "6d5e433bac9f7815622634b8c74bbd4c",
+"name": "DIVINO NINO 175TH ST 3K FOR ALL",
+"boro": "MANHATTAN",
+"addr": "712 WEST 175 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "72fe78bc88b16e5654b3d17ba0319231",
+"name": "WATSON AVENUE ECC",
+"boro": "BRONX",
+"addr": "1880 WATSON AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "731d3a1e7733f809c28d766a02fb472b",
+"name": "MY FIRST STEP ENRICHMENT PROGRAM 2 INC",
+"boro": "BRONX",
+"addr": "1323 CLINTON AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "7b2eaf379e236c2efb1304a77b0499fd",
+"name": "MUNDO INFANTIL 3K CENTER",
+"boro": "QUEENS",
+"addr": "37-52 100 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "7c3c02c3d80a04b5bbb0314d9031fc42",
+"name": "SI CHILDREN FIRST ACADEMY",
+"boro": "STATEN ISLAND",
+"addr": "137 SOUTH AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "80956575e7bccba53242d4b7243b9a8a",
+"name": "NEW U\" TOTS 3-K\"",
+"boro": "STATEN ISLAND",
+"addr": "110 MILLS AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "82b4af3c4f7ff1ce9de40850e54939d8",
+"name": "FUTURE PRINTS CHILDCARE, INC.",
+"boro": "MANHATTAN",
+"addr": "80 FORT WASHINGTON AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "8c05098e953c9db050e86b3df5b150d4",
+"name": "GAN DEVORA INC",
+"boro": "QUEENS",
+"addr": "147-53 77 ROAD",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "90b01250d5543e82309b04b51ba6b32a",
+"name": "SNAPDRAGON PLACE",
+"boro": "BROOKLYN",
+"addr": "955 CONEY ISLAND AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "912ae66943f9cfe76429367dcb1226ea",
+"name": "BERESHITH",
+"boro": "BROOKLYN",
+"addr": "1257 EAST 18 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "a5ebddc37a6679fdb42ffb81bd2b8679",
+"name": "NICKY'S LITTLE SPROUTS, D. C. INC.",
+"boro": "QUEENS",
+"addr": "135-46 230 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "aeb9a86d47f8f7e51832290489b50277",
+"name": "M&M 24 HOUR DAYCARE",
+"boro": "BRONX",
+"addr": "1027 WALTON AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "b35af478e7b14915001802b219fedd64",
+"name": "REGINA'S GROUP DAYCARE",
+"boro": "BROOKLYN",
+"addr": "164 PRESIDENT STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "b4f014f45cabcd67cb0c39d33c14bdf3",
+"name": "B'ABOVE 60TH STREET",
+"boro": "BROOKLYN",
+"addr": "859 60 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "b74c8c27c394f09541bee93558da028f",
+"name": "CATHOLIC CHARITIES OF SI/TENDER CARE",
+"boro": "STATEN ISLAND",
+"addr": "6581 HYLAN BOULEVARD",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "b79f1d8e4c01a42a893cc466df7efa49",
+"name": "WILLIAM O'CONNOR BAYRIDGE",
+"boro": "BROOKLYN",
+"addr": "420 95 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "befc0989130d70e8ed9786e9b548be01",
+"name": "JUMP FOR SUCCESS CORP.",
+"boro": "BRONX",
+"addr": "667 CASANOVA STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "cd2f3edd2fc52d0e1b15e0ea9d52076b",
+"name": "BRIGHT BEGINNINGS IN BROOKLYN INC.",
+"boro": "BROOKLYN",
+"addr": "2719 FORD STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "d013ac5989698c1d8de33c1f3e6c6753",
+"name": "BEV'S KIDDIE DAYCARE, INC.",
+"boro": "QUEENS",
+"addr": "101-45 113 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "eb0604b030d38fd99c22f7bfd2554600",
+"name": "CANARISE CHILDREN FIRST ACADEMY",
+"boro": "BROOKLYN",
+"addr": "2188 PITKINS AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "eef5f9fda13a0b1bba0d9f00c9d720f9",
+"name": "TIGERS GROUP FAMILY DAYCARE",
+"boro": "QUEENS",
+"addr": "233-16 MENTONE AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "f026d70db5d572269656c8fbafb969a4",
+"name": "GAN DEVORA INC",
+"boro": "QUEENS",
+"addr": "147-49 77 ROAD",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "f0f5846b252d65b910288ad9038831ee",
+"name": "TLC SPIRIT, LLC",
+"boro": "QUEENS",
+"addr": "104-18 134 STREET",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "f28d71330c6a8f15d63785b79062b74b",
+"name": "BRONX CHILDREN'S PROGRAM",
+"boro": "BRONX",
+"addr": "1770 STILLWELL AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "fc634fd56328b7e8901ab001d76a96ac",
+"name": "JESUS LOVES THE ANGELS GROUP FAMILY DAYCARE",
+"boro": "BRONX",
+"addr": "1600 SEDGWICK AVENUE",
+"type": "EARLY EDUCATION PROGRAM",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "3ba79afc67efc76f44bb54dd9737841a",
+"name": "AMERICAN UNIVERSITY OF BEIRUT",
+"boro": "MANHATTAN",
+"addr": "850 3 AVENUE",
+"type": "REGENTS APPROVED FOREIGN COLLEGES",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "590279f5c2171f268a66a60bfe774aa8",
+"name": "THINKSCHOOL",
+"boro": "BROOKLYN",
+"addr": "3586 NOSTRAND AVENUE",
+"type": "ELEMENTARY SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "5afe259213cda3c3261733dcdc606f52",
+"name": "KESSER MALKA",
+"boro": "BROOKLYN",
+"addr": "1275 36 STREET",
+"type": "OTHER SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "6e5595cee98df9fa0521e9d2034fb5aa",
+"name": "MT CARMEL-HOLY ROSARY SCHOOL",
+"boro": "MANHATTAN",
+"addr": "371 PLEASANT AVENUE",
+"type": "ELEMENTARY SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "945a58f7cc8d8474054c30c16ef08871",
+"name": "MARYEL SCHOOL OF NEW YORK",
+"boro": "MANHATTAN",
+"addr": "300 EAST 35 STREET",
+"type": "ELEMENTARY SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "9708fd9ed967a413af5cbc6575b40e46",
+"name": "SHULAMITH  OF BROOKLYN",
+"boro": "BROOKLYN",
+"addr": "60 WEST END AVENUE",
+"type": "HIGH SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "9ee3184cede8f7e9c75356c7b6a593eb",
+"name": "ST LUCY SCHOOL",
+"boro": "BRONX",
+"addr": "830 MACE AVENUE",
+"type": "ELEMENTARY SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "c3c090193cca121283903714a556da30",
+"name": "GREAT COMMISSION CHRISTIAN SCHOOL",
+"boro": "BROOKLYN",
+"addr": "1187 EAST 92 STREET",
+"type": "ELEMENTARY SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "d606a13fbb065eb142034011c92a41b5",
+"name": "LEBANESE AMERICAN UNIVERSITY-NYC",
+"boro": "MANHATTAN",
+"addr": "211 EAST 46 STREET",
+"type": "REGENTS APPROVED FOREIGN COLLEGES",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "e10e28ee214e72505653d34c7e406e40",
+"name": "ST MARK THE EVANGELIST SCHOOL",
+"boro": "MANHATTAN",
+"addr": "55 WEST 138 STREET",
+"type": "ELEMENTARY SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "e15021edd2293ab17399aa1167137040",
+"name": "MERKAZ BNOS/BNOS CHAVA HIGH SCHOOL",
+"boro": "BROOKLYN",
+"addr": "1400 WEST 6 STREET",
+"type": "OTHER SCHOOL - NON-PUBLIC",
+"why": "no match in NYSED 2025-26 / DOE Blue Book / DOHMH active child care / tickets"
+},
+{
+"uid": "aeca301bf92a209dfe47776babeec0aa",
+"name": "WINCHENDON SCHOOL-NYC",
+"boro": "MANHATTAN",
+"addr": "45 WEST 34 STREET",
+"type": "HIGH SCHOOL - NON-PUBLIC",
+"why": "closed (reported by Alex 12/14/2026)"
+}
+]

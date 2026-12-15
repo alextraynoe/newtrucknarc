@@ -31,10 +31,10 @@ function csvRows(t){
   if(f || row.length){ row.push(f); rows.push(row); }
   return rows;
 }
-async function selfPursueSummonses(){
+async function sheetSummonses(gid){
   const tpl = process.env.SHEET_CSV_URL; if(!tpl) return [];
   try{
-    const r = await fetch(tpl.replace('{gid}', process.env.SP_GID || '1766977092'));
+    const r = await fetch(tpl.replace('{gid}', gid));
     if(!r.ok) return [];
     const rows = csvRows(await r.text()); if(!rows.length) return [];
     const col = rows[0].findIndex(h => /^(summons|ticket)(\s*(number|#|no\.?))?$/i.test(h.trim()));
@@ -42,6 +42,10 @@ async function selfPursueSummonses(){
     return rows.slice(1).map(x => norm(x[col])).filter(Boolean);
   }catch(e){ return []; }
 }
+// Self-Pursue tab + the three master tabs (ATNYC / AT / MBT): so a filing that got its summons AFTER the last nightly
+// forecast is still checked. Failures here never sink the run (the forecast list is the floor).
+const SHEET_GIDS = (process.env.SNAPSHOT_GIDS || '1766977092,161715193,1809279047,1576428771').split(',');
+async function selfPursueSummonses(){ const all = []; for(const g of SHEET_GIDS) all.push(...await sheetSummonses(g.trim())); return all; }
 let list = [...set];
 
 function parse(html){
@@ -68,7 +72,7 @@ async function one(s){
   const sp = await selfPursueSummonses();
   for(const s of sp) set.add(s);
   list = [...set];
-  console.log(`${list.length} summonses (${sp.length} from the Self-Pursue tab)`);
+  console.log(`${list.length} summonses (forecast items + ${sp.length} read off the sheet tabs, de-duplicated)`);
   const rows = {}; let i = 0, ok = 0; const t0 = Date.now();
   await Promise.all(Array.from({ length: CONC }, async () => {
     while(i < list.length){

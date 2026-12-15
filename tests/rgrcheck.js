@@ -25,7 +25,7 @@ function masterCSV(n){
 }
 const portalHTML = (status, bal) => `<html><body><table><tr><td>Status of Summons/Notice:</td><td>${status}</td></tr><tr><td>Balance Due:</td><td>${bal}</td></tr></table></body></html>`;
 
-function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], publicProxiesWork = false, timerScale = 1, snapshot = null }){
+function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], bridge = 'array', timerScale = 1, snapshot = null }){
   const calls = { socrata: 0, maxInFlight: 0, inFlight: 0, proxy: [], publicProxy: 0, alerts: [] };
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost:8765/index.html', pretendToBeVisual: true });
   const win = dom.window;
@@ -49,14 +49,18 @@ function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], public
     if(url.startsWith(PROXY)){
       const list = decodeURIComponent(url.split('s=')[1]).split(',');
       calls.proxy.push(list);
+      if(bridge === 'dead') return Promise.resolve({ ok: true, text: async () => '<html>Error Script function not found: doGet</html>' });
       const out = {};
-      for(const sm of list) out[sm] = portalHTML(portalPaid.includes(sm) ? 'PAID IN FULL' : 'HEARING SCHEDULED', portalPaid.includes(sm) ? '0.00' : '350.00');
+      for(const sm of list){
+        const paidNow = portalPaid.includes(sm);
+        out[sm] = bridge === 'html' ? portalHTML(paidNow ? 'PAID IN FULL' : 'HEARING SCHEDULED', paidNow ? '0.00' : '350.00')
+                                    : [paidNow ? 'PAID IN FULL' : 'HEARING SCHEDULED', paidNow ? 0 : 350, ''];
+      }
       return Promise.resolve({ ok: true, text: async () => JSON.stringify(out) });
     }
     if(url.includes('a820-ecbticketfinder') || url.includes('corsproxy.io') || url.includes('codetabs') || url.includes('allorigins')){
-      calls.publicProxy++;
-      return publicProxiesWork ? Promise.resolve({ ok: true, text: async () => portalHTML('HEARING SCHEDULED', '350.00') })
-                               : Promise.resolve({ ok: false, status: 401, text: async () => '{"error":"A valid API key is required"}' });
+      calls.publicProxy++;   // the app must never call these any more
+      return Promise.resolve({ ok: false, status: 401, text: async () => '' });
     }
     let body = '';
     if(url.includes('gid=161715193')) body = masterCSV(rows);
@@ -112,86 +116,103 @@ function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], public
     t('summons link escapes its input', /<script>/.test(p.win.__get("summonsLink('<script>x')")), false);
   }
 
-  // ---- 4. Really Good Refresh with no working bridge: says so immediately, doesn't grind through every row ----
+  // ---- 4. Really Good Refresh with the bridge off and no snapshot: says so, touches nothing, button comes back ----
   {
     const p = makePage({ rows: 40 });
     await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 40);
     p.$('#btn-really-good-refresh').click();
     await until(() => p.calls.alerts.length > 0, 10000);
-    t('no bridge: Really Good Refresh explains what to do', /portal proxy/i.test(p.calls.alerts[0] || '') && /portal-proxy\.gs/.test(p.calls.alerts[0] || ''), true);
-    t('no bridge: only a preflight probe was attempted (3 public proxies, 1 row)', p.calls.publicProxy, 3);
+    t('no bridge, no snapshot: says nothing could be checked', /Nothing could be checked/.test(p.calls.alerts[0] || ''), true);
+    t('no bridge, no snapshot: points at Settings → Portal proxy', /Portal proxy/.test(p.calls.alerts[0] || ''), true);
+    t('the dead public proxies are never called', p.calls.publicProxy, 0);
     t('no bridge: button is usable again', p.$('#btn-really-good-refresh').disabled, false);
-    t('no bridge: nothing marked checked', p.win.localStorage.getItem('truckNarcRGRProgress'), null);
   }
 
-  // ---- 5. Really Good Refresh through the Apps Script proxy: batched, finds the paid ones, updates everything ----
+  // ---- 5. through the live bridge: batched (<=40), only white rows, finds the paid ones, updates everything ----
   {
     const paid = [sum(3), sum(17)];
-    const p = makePage({ rows: 25, proxy: true, portalPaid: paid });
-    await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 25);
+    const p = makePage({ rows: 90, proxy: true, portalPaid: paid });
+    await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 90);
     p.$('#btn-really-good-refresh').click();
     await until(() => p.calls.alerts.length > 0, 10000);
-    t('proxy: run completes with a summary', /Checked 25 rows/.test(p.calls.alerts[0] || ''), true);
-    t('proxy: reports the two paid rows', /2 were actually already resolved/.test(p.calls.alerts[0] || ''), true);
+    t('bridge: summary says live and how many', /Checked 90 of 90 summonses against the live NYC portal/.test(p.calls.alerts[0] || ''), true);
+    t('bridge: reports the two paid rows', /2 rows were actually already resolved/.test(p.calls.alerts[0] || ''), true);
     const m = p.win.__get('appData').merged;
-    t('proxy: paid rows now say PAID IN FULL', paid.map(s => m.find(r => r.summons === s).hearingStatus), ['PAID IN FULL', 'PAID IN FULL']);
-    t('proxy: unpaid rows keep their status', m.find(r => r.summons === sum(1)).hearingStatus === 'PAID IN FULL', false);
-    t('proxy: requests are batched (<= 10 per request, ~1 probe + 3 chunks)', p.calls.proxy.every(l => l.length <= 10) && p.calls.proxy.length <= 5, true);
-    t('proxy: every row was asked about', new Set(p.calls.proxy.flat()).size, 25);
-    t('proxy: the paid rows are in the sticky ledger as portal-confirmed', paid.map(s => (JSON.parse(p.win.localStorage.getItem('truckNarcPIFLedger') || '{}')[s] || {}).source), ['portal', 'portal']);
-    t('proxy: the fixes are in the Changes log', p.win.__get('appData').changeLog.filter(c => c.type === 'hearing_status' && paid.includes(c.summons)).length, 2);
-    t('proxy: progress cleared after a full pass', p.win.localStorage.getItem('truckNarcRGRProgress'), '[]');
-    t('proxy: button is usable again', p.$('#btn-really-good-refresh').disabled, false);
+    t('bridge: paid rows now say PAID IN FULL', paid.map(s => m.find(r => r.summons === s).hearingStatus), ['PAID IN FULL', 'PAID IN FULL']);
+    t('bridge: unpaid rows keep their status', m.find(r => r.summons === sum(1)).hearingStatus === 'PAID IN FULL', false);
+    t('bridge: requests are batched at 40 (3 requests for 90 rows)', [p.calls.proxy.length, p.calls.proxy.every(l => l.length <= 40)], [3, true]);
+    t('bridge: every row was asked about exactly once', [new Set(p.calls.proxy.flat()).size, p.calls.proxy.flat().length], [90, 90]);
+    t('bridge: paid rows are in the sticky ledger as portal-confirmed', paid.map(s => (JSON.parse(p.win.localStorage.getItem('truckNarcPIFLedger') || '{}')[s] || {}).source), ['portal', 'portal']);
+    t('bridge: the fixes are in the Changes log', p.win.__get('appData').changeLog.filter(c => c.type === 'hearing_status' && paid.includes(c.summons)).length, 2);
+    t('bridge: no old resumable-progress key is written', p.win.localStorage.getItem('truckNarcRGRProgress'), null);
+    t('bridge: button is usable again', p.$('#btn-really-good-refresh').disabled, false);
   }
 
-  // ---- 5b. Really Good Refresh from the scheduled portal snapshot: instant, no bridge needed ----
+  // ---- 5a. an old bridge deployment that still returns raw page HTML keeps working ----
+  {
+    const paid = [sum(2)];
+    const p = makePage({ rows: 6, proxy: true, portalPaid: paid, bridge: 'html' });
+    await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 6);
+    p.$('#btn-really-good-refresh').click();
+    await until(() => p.calls.alerts.length > 0, 10000);
+    t('old html bridge: paid row found', p.win.__get('appData').merged.find(r => r.summons === sum(2)).hearingStatus, 'PAID IN FULL');
+  }
+
+  // ---- 5b. the snapshot alone (bridge off): instant, applied before the page's own button even runs ----
   {
     const paid = [sum(3), sum(17)];
-    const rows = {};
-    for(let i = 1; i <= 20; i++) rows[sum(i).replace(/A$/, '').padStart(10, '0') + (paid.includes(sum(i)) ? '' : '')] = null;
     const snapRows = {};
     for(let i = 1; i <= 20; i++) snapRows[String(sum(i)).padStart(10, '0')] = paid.includes(sum(i)) ? ['PAID IN FULL', 0, ''] : ['HEARING SCHEDULED', 350, ''];
     const snapshot = { generated: new Date(Date.now() - 12 * 60000).toISOString(), count: 20, ok: 20, rows: snapRows };
-    const p = makePage({ rows: 25, snapshot });   // 25 rows, snapshot knows 20, no bridge
+    const p = makePage({ rows: 25, snapshot });
     await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 25);
     p.$('#btn-really-good-refresh').click();
     await until(() => p.calls.alerts.length > 0, 10000);
-    t('snapshot: summary names the snapshot and its age', /Checked 20 rows against the NYC portal snapshot \(taken 12 min ago\)/.test(p.calls.alerts[0] || ''), true);
-    // the normal refresh already applied the snapshot on page load, so the button finds nothing left to change
-    t('snapshot: paid rows were fixed by the page load itself, before the button', /0 were actually already resolved/.test(p.calls.alerts[0] || ''), true);
-    t('snapshot: rows missing from it are said to wait for the next run', /5 rows aren't in the snapshot yet/.test(p.calls.alerts[0] || ''), true);
+    t('snapshot: summary names the snapshot and its age', /Applied the snapshot from 12 min ago/.test(p.calls.alerts[0] || ''), true);
+    t('snapshot: paid rows were fixed by the page load itself, before the button', /0 rows were actually already resolved/.test(p.calls.alerts[0] || ''), true);
     const m = p.win.__get('appData').merged;
     t('snapshot: paid rows now say PAID IN FULL', paid.map(s => m.find(r => r.summons === s).hearingStatus), ['PAID IN FULL', 'PAID IN FULL']);
     t('snapshot: portal-confirmed in the sticky ledger', paid.map(s => (JSON.parse(p.win.localStorage.getItem('truckNarcPIFLedger') || '{}')[s] || {}).source), ['portal', 'portal']);
-    t('snapshot: no public proxy or bridge was touched', [p.calls.publicProxy, p.calls.proxy.length], [0, 0]);
     t('snapshot: button is usable again', p.$('#btn-really-good-refresh').disabled, false);
   }
 
-  // ---- 5c. snapshot also updates the Self-Pursue tab's own status ----
+  // ---- 5c. the snapshot / live check also update the Self-Pursue tab's own status ----
   {
     const s1 = sum(40), s2 = sum(41);
-    const snapRows = { [s1]: ['PAID IN FULL', 0, ''], [s2]: ['RESCHEDULED', 350, ''] };
-    const snapshot = { generated: new Date().toISOString(), count: 2, ok: 2, rows: snapRows };
+    const snapshot = { generated: new Date().toISOString(), count: 2, ok: 2, rows: { [s1]: ['PAID IN FULL', 0, ''], [s2]: ['RESCHEDULED', 350, ''] } };
     const p = makePage({ rows: 5, snapshot });
     await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 5);
     p.win.__get('appData').sp = { sheet: [{ 'Summons Number': s1, 'Company Name': 'SP ONE' }, { 'Summons Number': s2, 'Company Name': 'SP TWO' }], oath: { [s2]: { summons: s2, hearingStatus: 'DOCKETED', hearingResult: '', hearingDate: '', penalty: 350, paidAmount: 0, balanceDue: 350 } } };
     p.$('#btn-really-good-refresh').click();
     await until(() => p.calls.alerts.length > 0, 10000);
     const o = p.win.__get('appData').sp.oath;
-    t('self-pursue snapshot: summary mentions the cases', /Self-pursue: 2 cases checked, 2 changed/.test(p.calls.alerts[0] || ''), true);
+    t('self-pursue snapshot: summary mentions the cases', /Self-pursue: 2 cases, 2 changed/.test(p.calls.alerts[0] || ''), true);
     t('self-pursue snapshot: a case not in OATH yet gets the portal status', o[s1].hearingStatus, 'PAID IN FULL');
     t('self-pursue snapshot: an existing OATH entry is updated, keeping its amounts', [o[s2].hearingStatus, o[s2].penalty], ['RESCHEDULED', 350]);
     t('self-pursue snapshot: paid case is in the sticky ledger as portal-confirmed', (JSON.parse(p.win.localStorage.getItem('truckNarcPIFLedger') || '{}')[s1] || {}).source, 'portal');
   }
-
-  // ---- 6. a mistyped proxy URL is reported as such ----
   {
-    const p = makePage({ rows: 5, proxy: true });
+    const s1 = sum(50);
+    const p = makePage({ rows: 5, proxy: true, portalPaid: [s1] });
     await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 5);
-    p.win.fetch = () => Promise.reject(new Error('Failed to fetch'));
+    p.win.__get('appData').sp = { sheet: [{ 'Summons Number': s1, 'Company Name': 'SP LIVE' }], oath: {} };
     p.$('#btn-really-good-refresh').click();
     await until(() => p.calls.alerts.length > 0, 10000);
-    t('bad proxy URL: message points at the Settings field', /Settings/.test(p.calls.alerts[0] || '') && /\/exec/.test(p.calls.alerts[0] || ''), true);
+    t('self-pursue live: bridge was asked about the case', p.calls.proxy.flat().includes(s1), true);
+    t('self-pursue live: case now PAID IN FULL', p.win.__get('appData').sp.oath[s1].hearingStatus, 'PAID IN FULL');
+  }
+
+  // ---- 6. a dead / undeployed bridge is reported plainly, and the snapshot result is kept ----
+  {
+    const paid = [sum(3)];
+    const snapRows = { [String(sum(3)).padStart(10, '0')]: ['PAID IN FULL', 0, ''] };
+    const p = makePage({ rows: 5, proxy: true, bridge: 'dead', snapshot: { generated: new Date().toISOString(), count: 1, ok: 1, rows: snapRows } });
+    await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 5);
+    p.$('#btn-really-good-refresh').click();
+    await until(() => p.calls.alerts.length > 0, 10000);
+    t('dead bridge: message says the live check is unavailable and how to fix it', /live portal check is not available/.test(p.calls.alerts[0] || '') && /New version/.test(p.calls.alerts[0] || ''), true);
+    t('dead bridge: the snapshot result is still applied', p.win.__get('appData').merged.find(r => r.summons === sum(3)).hearingStatus, 'PAID IN FULL');
+    t('dead bridge: button is usable again', p.$('#btn-really-good-refresh').disabled, false);
   }
 
   console.log(fails ? `\n${fails} FAILURES` : '\nRGRCHECK PASSED');
