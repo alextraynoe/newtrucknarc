@@ -881,6 +881,10 @@
       <label>Portal proxy for ⚡ Really Good Refresh <span style="font-weight:400; opacity:.7;">(Apps Script web-app URL — setup steps are at the top of portal-proxy.gs)</span></label>
       <input type="text" id="cfg-portal-proxy" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
+    <div class="field">
+      <label>Draft token <span style="font-weight:400; opacity:.7;">(for the Export → "Create the Gmail drafts" button; the same string as DRAFT_TOKEN in the script's properties — see portal-proxy.gs)</span></label>
+      <input type="password" id="cfg-draft-token" placeholder="long random string" autocomplete="off">
+    </div>
     <div style="display:flex; gap:10px; margin-top:16px;">
       <button class="btn orange" id="btn-save-settings">Save &amp; Refresh</button>
       <button class="btn ghost" id="btn-clear-cache">Clear Cached Data</button>
@@ -1013,7 +1017,8 @@ function loadConfig(){
       },
       mapMid: saved.mapMid || DEFAULTS.mapMid,
       enrich: saved.enrich || DEFAULTS.enrich,
-      portalProxy: saved.portalProxy === 'off' ? '' : (saved.portalProxy || DEFAULTS.portalProxy)
+      portalProxy: saved.portalProxy === 'off' ? '' : (saved.portalProxy || DEFAULTS.portalProxy),
+      draftToken: saved.draftToken || ''
     };
   }catch(e){ return JSON.parse(JSON.stringify(DEFAULTS)); }
 }
@@ -4274,6 +4279,25 @@ function exportClaudeTask(groups, dateStr){
     `For the self-pursued draft, download each summons image PDF from its link instead. Attach all of a draft's PDFs to that draft, with the To, subject and body exactly as given below. ` +
     `If a summons has no matching email, or an attachment can't be made, leave it out and tell me which one at the end. When done, list each draft with its attachments.\n\n` + parts.join('\n\n');
 }
+/* One group's draft as the Apps Script wants it. Pure. */
+function exportDraftPayload(g, dateStr, multi){
+  const m = exportMailFor(g, dateStr, multi);
+  return { to: m.to, subject: m.subject, body: m.body, items: m.items.map(it => ({ summons: it.summons, complaint: it.complaint || '', image: it.image || '' })) };
+}
+async function exportCreateDrafts(groups, dateStr, statusEl){
+  if(!CFG.portalProxy || !CFG.draftToken){ statusEl.textContent = 'Set the Portal proxy URL and the Draft token in Settings first (setup steps are at the bottom of portal-proxy.gs).'; return; }
+  const multi = groups.length > 1, problems = []; let made = 0;
+  for(const g of groups){
+    statusEl.textContent = `Creating draft ${g.number} of ${groups.length} — attaching ${g.rows.length} PDFs (about a minute each)…`;
+    try{
+      const res = await fetch(CFG.portalProxy, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: CFG.draftToken, draft: exportDraftPayload(g, dateStr, multi) }) });
+      const j = await res.json();
+      if(!j.ok) problems.push(`Draft ${g.number}: ${j.error}`);
+      else { made++; (j.missing || []).forEach(x => problems.push(`Draft ${g.number}: no attachment for ${x}`)); }
+    }catch(e){ problems.push(`Draft ${g.number}: could not reach the script (${e && e.message || e})`); }
+  }
+  statusEl.innerHTML = `${made} of ${groups.length} draft${groups.length === 1 ? '' : 's'} created in Gmail (not sent). ` + (problems.length ? '<br>Check: ' + problems.map(esc).join('<br>') : 'All attachments were added.');
+}
 function renderExportModal(){
   const groups = buildExportGroups();
   const d = document.getElementById('export-desc'); if(d && d.dataset.orig) d.innerHTML = d.dataset.orig;
@@ -4298,9 +4322,14 @@ function renderExportModal(){
     </div>`;
   }).join('') + `<div class="export-group" id="claude-task-box"><b>Have Claude make the Gmail drafts</b>
       <p class="desc" style="margin:6px 0 8px;">Copies one complete task — every draft's To, subject, body and which emails to print as PDF attachments. Paste it into Claude (with Claude in Chrome connected to your Gmail). It makes drafts only; you review and send.</p>
-      <button class="btn orange" id="btn-claude-task">🤖 Copy the task for Claude</button></div>`;
+      <button class="btn orange" id="btn-claude-task">🤖 Copy the task for Claude</button></div>
+    <div class="export-group" id="gmail-drafts-box"><b>Create the Gmail drafts now</b>
+      <p class="desc" style="margin:6px 0 8px;">Your Apps Script builds one draft per group in alextraynornyc@gmail.com with each DEP email attached as a PDF (a Gmail-style re-render of the email; self-pursued groups get the summons image PDFs). Drafts only — never sent. Needs the Draft token in Settings.</p>
+      <button class="btn orange" id="btn-make-drafts">✉️ Create the drafts</button> <span id="drafts-status" class="desc"></span></div>`;
   const ct = document.getElementById('btn-claude-task');
   if(ct) ct.addEventListener('click', () => spCopy(exportClaudeTask(groups, dateStr), ct));
+  const md = document.getElementById('btn-make-drafts');
+  if(md) md.addEventListener('click', async () => { md.disabled = true; await exportCreateDrafts(groups, dateStr, document.getElementById('drafts-status')); md.disabled = false; });
 
   body.querySelectorAll('[data-copy]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -6512,6 +6541,7 @@ document.getElementById('btn-settings').addEventListener('click', ()=>{
   }
   document.getElementById('cfg-enrich').value = CFG.enrich;
   document.getElementById('cfg-portal-proxy').value = CFG.portalProxy || 'off';
+  document.getElementById('cfg-draft-token').value = CFG.draftToken || '';
   openModal('settings-overlay');
 });
 document.getElementById('btn-save-settings').addEventListener('click', () => {
@@ -6537,10 +6567,11 @@ document.getElementById('btn-save-settings').addEventListener('click', () => {
     vendors,
     mapMid: document.getElementById('cfg-map-mid').value.trim() || DEFAULTS.mapMid,
     enrich: document.getElementById('cfg-enrich').value,
-    portalProxy: document.getElementById('cfg-portal-proxy').value.trim() || DEFAULTS.portalProxy
+    portalProxy: document.getElementById('cfg-portal-proxy').value.trim() || DEFAULTS.portalProxy,
+    draftToken: document.getElementById('cfg-draft-token').value.trim()
   };
   saveConfig(CFG);
-  CFG.portalProxy = loadConfig().portalProxy; // "off" is stored as typed but means no proxy at runtime
+  CFG.portalProxy = loadConfig().portalProxy; CFG.draftToken = loadConfig().draftToken; // "off" is stored as typed but means no proxy at runtime
   closeModal('settings-overlay');
   renderMapEmbed();
   loadAllData(false);
