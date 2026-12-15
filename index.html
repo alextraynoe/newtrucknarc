@@ -4244,6 +4244,36 @@ function copyBlockHTML(title, text, id){
   </div>`;
 }
 
+/* One group's email, whichever dataset it is. Both kinds go to penalty processing. `items` = what has to be attached for each summons. */
+function exportMailFor(g, dateStr, multi){
+  if(g.dsKey === 'sp'){
+    const ex = spExportData(g.rows.map(r => r._spView), spMe(), dateStr);
+    return { to: ex.to, subject: ex.subject + (multi ? ' #' + g.number : ''), body: ex.body, total: ex.total,
+      sheet: g.rows.map(r => `${r.summons}\t${dateStr}${multi ? ' - #' + g.number : ''}`).join('\n'),
+      items: g.rows.map(r => ({ summons: r.summons, complaint: r._spView.c.complaint || '', image: spImageUrl(r.summons) })) };
+  }
+  const vendor = CFG.vendors[g.dsKey] || { code: '', name: '', address: '' };
+  return { to: SP_PAYOUT_EMAIL, subject: `Complaint Payment ${dateStr}${multi ? ' #' + g.number : ''}`,
+    body: `Hello, I am the citizen who submitted the complaint for the following paid summons through the Citizens Air Complaint Program:\n\nVendor Code: ${vendor.code}\n${vendor.name}\nMailing address: ${vendor.address}\n\n${g.rows.map(r => r.summons).join('\n')}`,
+    sheet: g.rows.map(r => `${r.summons}\t${dateStr}${multi ? ' - #' + g.number : ''}`).join('\n'),
+    gmail: g.rows.map(r => `"${r.summons}"`).join(' OR '),
+    items: g.rows.map(r => ({ summons: r.summons, complaint: r.complaintNumber || '' })) };
+}
+/* The task a person pastes to Claude (with Claude in Chrome) to build every draft in Gmail. Pure, so the tests cover it. Drafts only — never sent. */
+function exportClaudeTask(groups, dateStr){
+  const multi = groups.length > 1;
+  const parts = groups.map(g => {
+    const m = exportMailFor(g, dateStr, multi), sp = g.dsKey === 'sp';
+    return [`=== DRAFT ${g.number} of ${groups.length} — ${g.displayLabel} (${g.rows.length} summons${g.rows.length === 1 ? '' : 'es'}) ===`,
+      'To: ' + m.to, 'Subject: ' + m.subject, 'Body (exactly):', '-----', m.body, '-----',
+      sp ? 'Attachments — one PDF per summons, the summons image from these links (save as "<summons>.pdf"):' : 'Attachments — one PDF per summons, the DEP email "NOV Generated - <complaint #>" printed from Gmail:',
+      ...m.items.map((it, i) => `  ${i + 1}. summons ${it.summons}` + (sp ? ` — ${it.image}` : ` — Gmail search: subject:"NOV Generated - ${it.complaint}"` + (it.complaint ? '' : '  (no complaint # on file: search the summons number instead)')))].join('\n');
+  });
+  return `Please create ${groups.length} Gmail draft${groups.length === 1 ? '' : 's'} in alextraynornyc@gmail.com (use Claude in Chrome, in my own signed-in Gmail). DRAFTS ONLY — do NOT send anything; I will review and send them myself.\n\n` +
+    `How to make each attachment: open the DEP email in Gmail, use Gmail's own print view ("Print all" / the print icon) and Save as PDF so it is the EXACT Gmail print (not a re-created copy), named "NOV Generated - <complaint #>.pdf". ` +
+    `For the self-pursued draft, download each summons image PDF from its link instead. Attach all of a draft's PDFs to that draft, with the To, subject and body exactly as given below. ` +
+    `If a summons has no matching email, or an attachment can't be made, leave it out and tell me which one at the end. When done, list each draft with its attachments.\n\n` + parts.join('\n\n');
+}
 function renderExportModal(){
   const groups = buildExportGroups();
   const d = document.getElementById('export-desc'); if(d && d.dataset.orig) d.innerHTML = d.dataset.orig;
@@ -4253,37 +4283,24 @@ function renderExportModal(){
     return;
   }
   const multi = groups.length > 1;
-  const today = new Date();
-  const dateStr = fmtDateMDY(today);
+  const dateStr = fmtDateMDY(new Date());
   body.innerHTML = groups.map(g => {
-    if(g.dsKey === 'sp'){
-      const ex = spExportData(g.rows.map(r => r._spView), spMe(), dateStr), suffixSP = multi ? ' #' + g.number : '';
-      const sheetSP = g.rows.map(r => `${r.summons}\t${dateStr}${multi ? ' - #' + g.number : ''}`).join('\n');
-      return `<div class="export-group">
-      <b>Group ${g.number} — ${esc(g.displayLabel)} <span class="tag" style="font-weight:600; font-size:.7em; background:var(--panel2); padding:2px 8px; border-radius:12px; color:var(--dim);">${g.rows.length} summons${g.rows.length===1?'':'es'} · ${esc(money(ex.total))} yours</span></b>
-      ${copyBlockHTML('To', ex.to, `exp-to-${g.number}`)}
-      ${copyBlockHTML('Email Subject', ex.subject + suffixSP, `exp-subj-${g.number}`)}
-      ${copyBlockHTML('Email Body', ex.body, `exp-body-${g.number}`)}
-      <div class="copy-block"><div class="cb-head"><span>Summons images to attach (click to open, save the PDF)</span></div>
-        <div class="table-wrap"><table><tbody>${g.rows.map(r => `<tr><td>${summonsLink(r.summons)}</td><td><a href="${esc(spImageUrl(r.summons))}" target="_blank" rel="noopener">📄 View image of the summons ↗</a></td></tr>`).join('')}</tbody></table></div></div>
-      ${copyBlockHTML('Spreadsheet Data (paste into Google Sheets)', sheetSP, `exp-sheet-${g.number}`)}
-    </div>`;
-    }
-    const vendor = CFG.vendors[g.dsKey] || {code:'', name:'', address:''};
-    const summonsList = g.rows.map(r => r.summons).join('\n');
-    const subject = `Complaint Payment ${dateStr}${multi ? ' #' + g.number : ''}`;
-    const emailBody = `Hello, I am the citizen who submitted the complaint for the following paid summons through the Citizens Air Complaint Program:\n\nVendor Code: ${vendor.code}\n${vendor.name}\nMailing address: ${vendor.address}\n\n${summonsList}`;
-    const gmailSearch = g.rows.map(r => `"${r.summons}"`).join(' OR ');
-    const suffix = multi ? ` - #${g.number}` : '';
-    const sheetData = g.rows.map(r => `${r.summons}\t${dateStr}${suffix}`).join('\n');
+    const m = exportMailFor(g, dateStr, multi), sp = g.dsKey === 'sp';
     return `<div class="export-group">
-      <b>Group ${g.number} — ${esc(g.displayLabel)} <span class="tag" style="font-weight:600; font-size:.7em; background:var(--panel2); padding:2px 8px; border-radius:12px; color:var(--dim);">${g.rows.length} summons${g.rows.length===1?'':'es'}</span></b>
-      ${copyBlockHTML('Email Subject', subject, `exp-subj-${g.number}`)}
-      ${copyBlockHTML('Email Body', emailBody, `exp-body-${g.number}`)}
-      ${copyBlockHTML('Gmail Search String', gmailSearch, `exp-gmail-${g.number}`)}
-      ${copyBlockHTML('Spreadsheet Data (paste into Google Sheets)', sheetData, `exp-sheet-${g.number}`)}
+      <b>Group ${g.number} — ${esc(g.displayLabel)} <span class="tag" style="font-weight:600; font-size:.7em; background:var(--panel2); padding:2px 8px; border-radius:12px; color:var(--dim);">${g.rows.length} summons${g.rows.length===1?'':'es'}${sp ? ' · ' + esc(money(m.total)) + ' yours' : ''}</span></b>
+      ${copyBlockHTML('To', m.to, `exp-to-${g.number}`)}
+      ${copyBlockHTML('Email Subject', m.subject, `exp-subj-${g.number}`)}
+      ${copyBlockHTML('Email Body', m.body, `exp-body-${g.number}`)}
+      ${sp ? `<div class="copy-block"><div class="cb-head"><span>Summons images to attach (click to open, save the PDF)</span></div>
+        <div class="table-wrap"><table><tbody>${g.rows.map(r => `<tr><td>${summonsLink(r.summons)}</td><td><a href="${esc(spImageUrl(r.summons))}" target="_blank" rel="noopener">📄 View image of the summons ↗</a></td></tr>`).join('')}</tbody></table></div></div>`
+        : copyBlockHTML('Gmail Search String', m.gmail, `exp-gmail-${g.number}`)}
+      ${copyBlockHTML('Spreadsheet Data (paste into Google Sheets)', m.sheet, `exp-sheet-${g.number}`)}
     </div>`;
-  }).join('');
+  }).join('') + `<div class="export-group" id="claude-task-box"><b>Have Claude make the Gmail drafts</b>
+      <p class="desc" style="margin:6px 0 8px;">Copies one complete task — every draft's To, subject, body and which emails to print as PDF attachments. Paste it into Claude (with Claude in Chrome connected to your Gmail). It makes drafts only; you review and send.</p>
+      <button class="btn orange" id="btn-claude-task">🤖 Copy the task for Claude</button></div>`;
+  const ct = document.getElementById('btn-claude-task');
+  if(ct) ct.addEventListener('click', () => spCopy(exportClaudeTask(groups, dateStr), ct));
 
   body.querySelectorAll('[data-copy]').forEach(btn => {
     btn.addEventListener('click', () => {
