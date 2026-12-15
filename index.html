@@ -509,9 +509,9 @@
           <span class="tag">Paid by NYC, not yet requested/collected</span>
         </span>
       </h2>
-      <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge: they are never in the groups-of-8 export; use <b>Self-Pursued Email</b> for those (it lists clickable summons-image links). Tick "requested" once you've asked for your share and the case drops off.</p>
+      <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge: they are never in the groups-of-8 export; use <b>Self-Pursued Email</b> for those (it lists clickable summons-image links). Once a case is in your Requested log it drops off, like everything else.</p>
       <div class="table-wrap"><table id="newmoney-table">
-        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Filmed</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th><th>Requested</th></tr></thead>
+        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Filmed</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </div>
@@ -3869,9 +3869,10 @@ function filmedDay(rec){
 }
 function filmedForComplaint(c, byComplaint){ return c ? filmedDay(byComplaint.get(c)) : '—'; }
 function complaintIndex(){ const m = new Map(); for(const r of appData.merged) if(r.complaintNumber) m.set(r.complaintNumber, r); return m; }
-function spNewMoneyPendingViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested && !(spPenaltyCollected(v.o) > 0)); }
+function spNewMoneyPendingViews(){ const lg = spLoggedSummons(); return spViews().filter(v => v.paid && v.c.summons && !v.requested && !lg.has(v.c.summons) && !(spPenaltyCollected(v.o) > 0)); }
 // Self-pursued cases OATH shows paid whose share you haven't asked for yet.
-function spNewMoneyViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested && spPenaltyCollected(v.o) > 0); }
+function spLoggedSummons(){ const s = new Set(); for(const r of appData.merged) if(r.summons && (r._inReqLog || r._inPaidLog)) s.add(r.summons); return s; }
+function spNewMoneyViews(){ const lg = spLoggedSummons(); return spViews().filter(v => v.paid && v.c.summons && !v.requested && !lg.has(v.c.summons) && spPenaltyCollected(v.o) > 0); }
 // Everything that counts as "new money" (home queue, New Money tab): [{rows, sp, count, value}]
 function newMoneyAll(){
   const rows = getNewMoneyRows(), sp = spNewMoneyViews();
@@ -3900,11 +3901,10 @@ function renderNewMoney(){
   const tbody1 = document.querySelector('#newmoney-table tbody');
   tbody1.innerHTML = newMoney.map(r => `
     <tr${r._pifRestoredFrom ? ` title="${esc('A source currently reports "' + r._pifRestoredFrom + '" — kept as Paid in Full because this ticket was confirmed paid earlier.')}"` : ''}><td>${datasetBadge(r.dataset)}</td>
-    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${filmedDay(r)}</td><td>${money(r.paidAmount)}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td><td></td></tr>`
+    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${filmedDay(r)}</td><td>${money(r.paidAmount)}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td></tr>`
   ).join('') + nmSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td>
     <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${filmedForComplaint(v.c.complaint, cIdx)}</td><td>${money(spPenaltyCollected(v.o))}</td>
-    <td>${money(v.share)} <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td>
-    <td><label class="check-row"><input type="checkbox" data-nm-share="${esc(v.c.summons)}"> requested</label></td></tr>`).join('') || `<tr><td colspan="9" class="empty">Nothing new right now.</td></tr>`;
+    <td>${money(v.share)} <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Nothing new right now.</td></tr>`;
 
   document.getElementById('btn-export-sp').disabled = !spExportData(spNewMoneyViews(), spMe(), fmtDateMDY(new Date())).count;
 
@@ -6481,11 +6481,6 @@ function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', ()=>closeModal(el.dataset.close)));
 document.getElementById('btn-rules').addEventListener('click', ()=>openModal('rules-overlay'));
-document.getElementById('newmoney-table').addEventListener('change', e => {
-  const t = e.target; if(!t.matches || !t.matches('[data-nm-share]')) return;
-  const map = spLoadJSON(LS_SP_SHARE, {}); if(t.checked) map[t.dataset.nmShare] = new Date().toISOString(); else delete map[t.dataset.nmShare];
-  spSaveJSON(LS_SP_SHARE, map); renderNewMoney(); if(typeof renderSelfPursue === 'function') renderSelfPursue(); renderDashboard();
-});
 document.getElementById('btn-export-email').addEventListener('click', ()=>{ renderExportModal(); openModal('export-overlay'); });
 document.getElementById('btn-export-sp').addEventListener('click', ()=>{ const d = document.getElementById('export-desc'); if(d && !d.dataset.orig) d.dataset.orig = d.innerHTML; renderSPExportModal(); openModal('export-overlay'); });
 document.getElementById('btn-settings').addEventListener('click', ()=>{
