@@ -3297,12 +3297,6 @@ function currentPaymentLag(payModel){
 // individual number is defensible. Guarantee it can't happen: sort by request date and clamp
 // every forecast to be no earlier than the running max seen among rows filed no later.
 function computePendingForecasts(){
-  const pendM = getNewMoneyPendingRows(), pendSP = spNewMoneyPendingViews();
-  document.getElementById('nm-pending-tag').textContent = (pendM.length + pendSP.length) ? (pendM.length + pendSP.length) + ' waiting' : 'none';
-  document.querySelector('#nm-pending-table tbody').innerHTML = pendM.map(r => `<tr><td>${datasetBadge(r.dataset)}</td><td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${filmedDay(r)}</td><td>${money(r.payout)}</td><td>${esc(r.hearingDate) || '—'}</td></tr>`).join('') +
-    pendSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td><td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${filmedForComplaint(v.c.complaint, cIdx)}</td><td>—</td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') ||
-    '<tr><td colspan="7" class="empty">Nothing waiting on a posted amount.</td></tr>';
-
   const payLag = getLagModels().payment;
   // Anchor the "not yet overdue" baseline to the CURRENT (live, climbing) lag rather than the
   // stale completed-conversions median — see currentPaymentLag() for why the median undercounts.
@@ -3913,6 +3907,12 @@ function renderNewMoney(){
     <td><label class="check-row"><input type="checkbox" data-nm-share="${esc(v.c.summons)}"> requested</label></td></tr>`).join('') || `<tr><td colspan="9" class="empty">Nothing new right now.</td></tr>`;
 
   document.getElementById('btn-export-sp').disabled = !spExportData(spNewMoneyViews(), spMe(), fmtDateMDY(new Date())).count;
+
+  const pendM = getNewMoneyPendingRows(), pendSP = spNewMoneyPendingViews();
+  document.getElementById('nm-pending-tag').textContent = (pendM.length + pendSP.length) ? (pendM.length + pendSP.length) + ' waiting' : 'none';
+  document.querySelector('#nm-pending-table tbody').innerHTML = pendM.map(r => `<tr><td>${datasetBadge(r.dataset)}</td><td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${filmedDay(r)}</td><td>${money(r.payout)}</td><td>${esc(r.hearingDate) || '—'}</td></tr>`).join('') +
+    pendSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td><td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${filmedForComplaint(v.c.complaint, cIdx)}</td><td>—</td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') ||
+    '<tr><td colspan="7" class="empty">Nothing waiting on a posted amount.</td></tr>';
 
   const payLag = getLagModels().payment;
   const avgLag = payLag.avg;
