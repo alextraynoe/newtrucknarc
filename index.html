@@ -378,7 +378,6 @@
 .ds-day .ds-chip{margin:3px 0;font-size:14px}
 .ds-note{font-size:12px;color:#6b7280}
 .sp-mail{white-space:pre-wrap;word-break:break-word;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Menlo,monospace;margin:8px 0}
-.nm-zero{margin-top:3px;display:inline-block;font-size:10.5px;line-height:1.2;padding:2px 6px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:6px;font-weight:500;white-space:normal;max-width:150px}
 .cal-cell .dsc .ds-chip{font-size:.78em;padding:0 6px;margin-left:5px;font-weight:700}
 @media(max-width:560px){.ds-day{font-size:11px}.ds-day .ds-chip{font-size:12px;padding:1px 6px}}
 </style>
@@ -513,6 +512,14 @@
       <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge: they are never in the groups-of-8 export; use <b>Self-Pursued Email</b> for those (it lists clickable summons-image links). Tick "requested" once you've asked for your share and the case drops off.</p>
       <div class="table-wrap"><table id="newmoney-table">
         <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th><th>Requested</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+    <div class="panel" id="nm-pending-panel">
+      <h2>Paid in Full — Amount Not Posted Yet <span class="tag" id="nm-pending-tag"></span></h2>
+      <p class="desc">NYC shows these as paid in full, but the paid amount is still $0. It normally fills in within a day or so; each one moves up into New Money on its own once the amount posts.</p>
+      <div class="table-wrap"><table id="nm-pending-table">
+        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Expected Payout</th><th>Hearing Date</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </div>
@@ -3290,6 +3297,12 @@ function currentPaymentLag(payModel){
 // individual number is defensible. Guarantee it can't happen: sort by request date and clamp
 // every forecast to be no earlier than the running max seen among rows filed no later.
 function computePendingForecasts(){
+  const pendM = getNewMoneyPendingRows(), pendSP = spNewMoneyPendingViews();
+  document.getElementById('nm-pending-tag').textContent = (pendM.length + pendSP.length) ? (pendM.length + pendSP.length) + ' waiting' : 'none';
+  document.querySelector('#nm-pending-table tbody').innerHTML = pendM.map(r => `<tr><td>${datasetBadge(r.dataset)}</td><td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.payout)}</td><td>${esc(r.hearingDate) || '—'}</td></tr>`).join('') +
+    pendSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td><td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>—</td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') ||
+    '<tr><td colspan="6" class="empty">Nothing waiting on a posted amount.</td></tr>';
+
   const payLag = getLagModels().payment;
   // Anchor the "not yet overdue" baseline to the CURRENT (live, climbing) lag rather than the
   // stale completed-conversions median — see currentPaymentLag() for why the median undercounts.
@@ -3574,9 +3587,10 @@ function spExportData(views, me, dateStr){
   const rows = views.filter(v => v.paid && v.c.summons && !v.requested);
   const money2 = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
   const one = rows.length === 1;
-  const subject = 'Complaint Payment ' + dateStr + ' - Self-Pursued, I get 50%';
+  const subject = 'Complaint Payment ' + dateStr + ' - SELF-PURSUED';
   const body = 'Hello, I am the citizen who submitted the complaint for the following paid ' + (one ? 'summons' : 'summonses') +
-    ' through the Citizens Air Complaint Program. I pursued ' + (one ? 'it' : 'them') + ' at OATH myself, so I receive 50% of the penalty:\n\n' +
+    ' through the Citizens Air Complaint Program. I pursued ' + (one ? 'it' : 'them') + ' at OATH myself, so I believe I should be receiving 50% of the penalty and not the normal 25%. ' +
+    "I've attached " + (one ? 'an image' : 'images') + ' of the summons with my information on ' + (one ? 'it' : 'them') + ' here.\n\n' +
     'Vendor Code: ' + (me.code || '') + '\n' + me.name + '\nMailing address: ' + me.address + '\n\n' + rows.map(v => v.c.summons).join('\n');
   const images = rows.map(v => v.c.summons + '  ' + spImageUrl(v.c.summons)).join('\n');
   return { rows, to: SP_PAYOUT_EMAIL, subject, body, images, count: rows.length, total: rows.reduce((t, v) => t + v.share, 0) };
@@ -3849,16 +3863,20 @@ function renderHomeStats(){
 function getNewMoneyRows(){
   // Paid in full per NYC (loose match), but no entry in the user's Paid or Requested logs.
   // Self-pursued complaints are NOT here: their paid status comes from OATH via the Self-Pursue tab (spNewMoneyViews), at 50%.
-  return appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFull(r));
+  return appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFull(r) && r.paidAmount > 0);
 }
+// Paid in full per NYC but the paid AMOUNT hasn't posted ($0): their own box, not New Money, not in any export until the amount shows.
+function getNewMoneyPendingRows(){
+  return appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFull(r) && !(r.paidAmount > 0));
+}
+function spNewMoneyPendingViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested && !(spPenaltyCollected(v.o) > 0)); }
 // Self-pursued cases OATH shows paid whose share you haven't asked for yet.
-function spNewMoneyViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested); }
+function spNewMoneyViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested && spPenaltyCollected(v.o) > 0); }
 // Everything that counts as "new money" (home queue, New Money tab): [{rows, sp, count, value}]
 function newMoneyAll(){
   const rows = getNewMoneyRows(), sp = spNewMoneyViews();
   return { rows, sp, count: rows.length + sp.length, value: rows.reduce((s, r) => s + r.payout, 0) + sp.reduce((s, v) => s + v.share, 0) };
 }
-const NM_ZERO_NOTE = `<div class="nm-zero" title="NYC lists this ticket as paid in full, but the paid amount hasn't posted to its record yet — it normally fills in within a day or so.">Paid amount is $0 — not posted yet, should update soon</div>`;
 
 function renderSPExportModal(){
   const exp = spExportData(spViews().filter(v => v.paid && v.c.summons), spMe(), fmtDateMDY(new Date()));
@@ -3882,9 +3900,9 @@ function renderNewMoney(){
   const tbody1 = document.querySelector('#newmoney-table tbody');
   tbody1.innerHTML = newMoney.map(r => `
     <tr${r._pifRestoredFrom ? ` title="${esc('A source currently reports "' + r._pifRestoredFrom + '" — kept as Paid in Full because this ticket was confirmed paid earlier.')}"` : ''}><td>${datasetBadge(r.dataset)}</td>
-    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.paidAmount)}${r.paidAmount > 0 ? '' : NM_ZERO_NOTE}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td><td></td></tr>`
+    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.paidAmount)}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td><td></td></tr>`
   ).join('') + nmSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td>
-    <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${money(spPenaltyCollected(v.o))}${spPenaltyCollected(v.o) > 0 ? '' : NM_ZERO_NOTE}</td>
+    <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${money(spPenaltyCollected(v.o))}</td>
     <td>${money(v.share)} <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td>
     <td><label class="check-row"><input type="checkbox" data-nm-share="${esc(v.c.summons)}"> requested</label></td></tr>`).join('') || `<tr><td colspan="8" class="empty">Nothing new right now.</td></tr>`;
 
@@ -4216,7 +4234,7 @@ function spWire(){
    EXACTLY 'paid in full' (stricter than the general New Money list's loose match — a known
    discrepancy in the old app, preserved intentionally) with no Paid/Requested log entry. */
 function buildExportGroups(){
-  const eligible = appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFullExact(r));
+  const eligible = appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFullExact(r) && r.paidAmount > 0);
   const groups = [];
   for(const dsKey of ['atnyc','at','mbt']){
     const label = DATASET_LABELS[dsKey]; // matching value — must stay the real sheet identity
