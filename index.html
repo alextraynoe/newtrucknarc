@@ -369,17 +369,18 @@
 .city-map{height:min(720px,72vh);min-height:380px;border-radius:9px;overflow:hidden;background:#eef1f5}
 .city-map .empty{padding:30px;text-align:center}
 
-.ds-panel{margin-bottom:14px}
-.ds-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
-.ds-head .sub{font-size:12px;color:var(--muted,#6b7280)}
+.ds-panel{margin-bottom:14px;padding:10px 12px}
 .ds-chip{display:inline-block;padding:2px 9px;border-radius:99px;font-weight:700;font-variant-numeric:tabular-nums}
-.ds-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
-.ds-day{border:1px solid #e5e7eb;border-radius:10px;padding:7px 2px;text-align:center;font-size:12px;background:#fff}
+.ds-row{display:grid;grid-template-columns:repeat(10,minmax(58px,1fr));gap:6px;overflow-x:auto}
+.ds-day{border:1px solid #e5e7eb;border-radius:10px;padding:5px 2px;text-align:center;font-size:12px;background:#fff;line-height:1.25}
 .ds-day.today{border-color:#6366f1;box-shadow:0 0 0 1px #6366f1}
-.ds-day .dn{font-weight:600;color:#374151}.ds-day .tm{color:#6b7280;font-variant-numeric:tabular-nums;font-size:11px}
-.ds-day .ds-chip{margin:4px 0;font-size:14px}
-.ds-note{font-size:12px;color:#6b7280;margin-top:8px}
-@media(max-width:560px){.ds-day{font-size:11px;padding:5px 0}.ds-day .ds-chip{font-size:12px;padding:1px 6px}}
+.ds-day .dn{font-weight:600;color:#374151}.ds-day .tm{white-space:nowrap;color:#6b7280;font-variant-numeric:tabular-nums;font-size:11px}
+.ds-day .ds-chip{margin:3px 0;font-size:14px}
+.ds-note{font-size:12px;color:#6b7280}
+.sp-mail{white-space:pre-wrap;word-break:break-word;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Menlo,monospace;margin:8px 0}
+.nm-zero{margin-top:3px;display:inline-block;font-size:10.5px;line-height:1.2;padding:2px 6px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:6px;font-weight:500;white-space:normal;max-width:150px}
+.cal-cell .dsc .ds-chip{font-size:.78em;padding:0 6px;margin-left:5px;font-weight:700}
+@media(max-width:560px){.ds-day{font-size:11px}.ds-day .ds-chip{font-size:12px;padding:1px 6px}}
 </style>
 </head>
 <body>
@@ -399,8 +400,7 @@
 
   <div class="status-line" id="status-line" style="align-items:center;">
     <span id="status-text">Loading cached data…</span>
-    <button class="btn ghost" id="btn-refresh" style="padding:3px 10px; font-size:.95em;">↻ Refresh</button>
-    <button class="btn ghost" id="btn-really-good-refresh" style="padding:3px 10px; font-size:.95em;" title="Live-checks every 'white' (unhighlighted) row against the real-time ECB ticket portal instead of the bulk dataset (which can sit wrong for years) and fixes any that are actually already paid. Resumable — if this closes mid-run, next time picks up where it left off.">⚡ Really Good Refresh</button>
+    <button class="btn ghost" id="btn-refresh" style="padding:3px 10px; font-size:.95em;" title="Reloads your sheets, NYC's open data and the portal snapshot, then live-checks every still-white row against the real ticket portal.">↻ Refresh</button>
     <span class="rgr-bar-wrap" id="rgr-bar-wrap">
       <span class="rgr-bar"><span class="rgr-bar-fill" id="rgr-bar-fill"></span></span>
       <span id="rgr-bar-text">0 / 0</span>
@@ -422,6 +422,7 @@
   <!-- DASHBOARD (new home) -->
   <section class="tab-content active" id="tab-dash">
     <div class="grid" id="dash-money"></div>
+    <div class="panel ds-panel" id="home-dayscore"></div>
     <div class="panel">
       <h2>Stuff <span class="tag" id="dash-queue-tag"></span></h2>
       <div id="dash-queue"></div>
@@ -505,21 +506,13 @@
       <h2>New Money
         <span style="display:flex; gap:8px; align-items:center;">
           <button class="btn orange" id="btn-export-email">📧 Export for Email (Groups of 8)</button>
+          <button class="btn orange" id="btn-export-sp">📧 Self-Pursued Email (50%)</button>
           <span class="tag">Paid by NYC, not yet requested/collected</span>
         </span>
       </h2>
-      <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed.</p>
+      <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge: they are never in the groups-of-8 export; use <b>Self-Pursued Email</b> for those (it lists clickable summons-image links). Tick "requested" once you've asked for your share and the case drops off.</p>
       <div class="table-wrap"><table id="newmoney-table">
-        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th></tr></thead>
-        <tbody></tbody>
-      </table></div>
-    </div>
-    <div class="panel" id="fc-actions"></div>
-    <div class="panel" id="spnm-panel">
-      <h2>Self-Pursued — Paid in Full <span style="display:flex; gap:8px; align-items:center;"><button class="btn orange" id="btn-export-sp">📧 Export for Email (50%)</button><span class="tag" id="spnm-tag"></span></span></h2>
-      <p class="desc">Cases you pursued at OATH yourself that NYC shows as paid. You get <b>50%</b> of the penalty (late fees excluded). The export's subject says so, and it lists the link to each summons image so you can open it and attach it. Cases you've already ticked "share requested" on the Self-Pursue tab are listed but left out of the export.</p>
-      <div class="table-wrap"><table id="spnm-table">
-        <thead><tr><th>Summons #</th><th>Company</th><th>Penalty Collected</th><th>My 50%</th><th>Summons Image</th><th>Status</th></tr></thead>
+        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th><th>Requested</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </div>
@@ -552,7 +545,6 @@
 
   <!-- CALENDAR -->
   <section class="tab-content" id="tab-calendar">
-    <div class="panel ds-panel" id="cal-dayscore"></div>
     <div class="grid" id="cal-stats"></div>
     <div class="panel">
       <h2>Hours Worked &amp; Hourly Rate <span class="tag" id="cal-label">This month</span></h2>
@@ -2245,39 +2237,6 @@ function renderVsActual(){
     rows.map(r => { const a = r.preds.slice().sort((x, y) => x.as_of.localeCompare(y.as_of)), f = a[0], l = a[a.length - 1]; return `<tr><td>${fcMonthLabel(r.month)}</td><td>${fcD(r.actual)}</td><td>${fcD(f.total)} <span class="fc-note">(${esc(f.as_of)})</span></td><td>${fcD(l.total)} <span class="fc-note">(${esc(l.as_of)})</span></td></tr>`; }).join('') + '</tbody></table></div>';
 }
 
-/* ---- New Money: respondent paid but never requested, and requests DEP skipped ---- */
-// Live logs win over last night's file: anything since requested or paid drops off.
-function fcLogged(summons){ return appData.merged.some(r => r.summons === summons && (r._inPaidLog || r._inReqLog)); }
-function fcRequestNow(){ const F = fcLive(); return F ? F.actions_request_now.filter(a => !fcLogged(a.summons)) : []; }
-function fcSkipped(){ const F = fcLive(); return F ? F.followup_skipped_by_dep.filter(a => !appData.merged.some(r => r.summons === a.summons && r._inPaidLog)) : []; }
-function fcFollowupEmails(list){
-  return ['ATNYC', 'AT', 'MBT'].map(id => {
-    const rows = list.filter(x => x.identity === id); if(!rows.length) return null;
-    const v = (CFG.vendors && CFG.vendors[id.toLowerCase()]) || {};
-    return { identity: id, count: rows.length, subject: 'Complaint Payment follow-up ' + fmtDateMDY(new Date()),
-      body: 'Hello, I requested payment for the following paid ' + (rows.length === 1 ? 'summons' : 'summonses') + ' through the Citizens Air Complaint Program and have not received it, although later requests have been paid. Could you check on ' + (rows.length === 1 ? 'it' : 'them') + '?\n\nVendor Code: ' + (v.code || '') + '\n' + (v.name || '') + '\nMailing address: ' + (v.address || '') + '\n\n' + rows.map(x => x.summons + ' (requested ' + x.req_date + ')').join('\n') };
-  }).filter(Boolean);
-}
-function renderFcActions(){
-  const el = document.getElementById('fc-actions'); if(!el) return;
-  if(!fcLive()){ el.innerHTML = `<h2>Model action lists</h2><div class="empty">${esc(fcBadgeText())}</div>`; return; }
-  const now = fcRequestNow(), sk = fcSkipped(), sum = a => a.reduce((t, x) => t + (x.your_25pct || 0), 0);
-  const idBadge = id => datasetBadge(DATASET_LABELS[String(id).toLowerCase()] || id);
-  el.innerHTML = `<h2>Request Now <span class="tag">${now.length} · ${money(sum(now))}</span></h2>
-    <p class="desc">The respondent has paid something, but there is no request or payment in your logs. These are included in <b>Export for Email (Groups of 8)</b> above, including partial payments whose status isn't "Paid in Full".</p>
-    <div class="table-wrap"><table id="fc-now-table"><thead><tr><th>Dataset</th><th>Summons #</th><th>Company</th><th>Hearing</th><th>NYC status</th><th>Collected</th><th>My 25%</th></tr></thead><tbody>${now.map(x => `<tr><td>${idBadge(x.identity)}</td><td>${summonsLink(x.summons)}</td><td>${esc(x.company)}</td><td>${esc(x.hearing || '—')}</td><td>${esc(x.hearing_status || '—')}</td><td>${money(x.paid_amount)}</td><td>${money(x.your_25pct)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nothing waiting to be requested.</td></tr>'}</tbody></table></div>
-    <h2 style="margin-top:18px">Skipped by DEP: follow up <span class="tag">${sk.length} · ${money(sum(sk))}</span></h2>
-    <p class="desc">Requested more than 30 days before the point DEP has already paid up to, and still unpaid.</p>
-    <div class="table-wrap"><table id="fc-skip-table"><thead><tr><th>Dataset</th><th>Summons #</th><th>Company</th><th>Requested</th><th>Collected</th><th>My 25%</th></tr></thead><tbody>${sk.map(x => `<tr><td>${idBadge(x.identity)}</td><td>${summonsLink(x.summons)}</td><td>${esc(x.company)}</td><td>${esc(x.req_date)}</td><td>${money(x.paid_amount)}</td><td>${money(x.your_25pct)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Nothing skipped.</td></tr>'}</tbody></table></div>
-    ${sk.length ? '<div class="search-row" style="margin-top:8px"><button class="btn orange" id="btn-fc-followup">📋 Copy follow-up email</button></div>' : ''}`;
-}
-function renderFollowupModal(){
-  const mails = fcFollowupEmails(fcSkipped()), body = document.getElementById('export-body'), d = document.getElementById('export-desc');
-  if(d){ if(!d.dataset.orig) d.dataset.orig = d.innerHTML; d.innerHTML = 'Follow-up for requests DEP appears to have skipped, one email per filing identity.'; }
-  body.innerHTML = mails.map(m => `<div class="export-group"><b>${esc(m.identity)} — ${m.count} summons${m.count === 1 ? '' : 'es'}</b>${copyBlockHTML('Email Subject', m.subject, 'fu-s-' + m.identity)}${copyBlockHTML('Email Body', m.body, 'fu-b-' + m.identity)}</div>`).join('') || '<div class="empty">Nothing skipped.</div>';
-  body.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => { document.getElementById(btn.dataset.copy).select(); document.execCommand('copy'); const o = btn.textContent; btn.textContent = '✅ Copied!'; setTimeout(() => { btn.textContent = o; }, 2000); }));
-}
-
 /* ---- Offense tier audit (Company Tiers tab) ---- */
 let fcAuditIssue = '', fcAuditQ = '';
 const FC_AUDIT_SHOW = 200;
@@ -2330,13 +2289,12 @@ function renderForecast(){
         <div class="table-wrap"><table class="fc-table"><thead><tr><th>Stage</th><th>Items</th><th>Expected</th></tr></thead><tbody>${F.by_stage.slice().sort((a, b) => a.stage.localeCompare(b.stage)).map(r => `<tr><td>${esc(r.stage)}</td><td>${r.items.toLocaleString()}</td><td>${fcD(r.expected)}</td></tr>`).join('')}</tbody></table></div>`;
     }
   }
-  renderTierAudit(); renderMoneyTimeline(); renderBacklog(); renderVsActual(); renderFcActions();
+  renderTierAudit(); renderMoneyTimeline(); renderBacklog(); renderVsActual();
 }
 function fcWire(){
   document.addEventListener('click', e => {
     const m = e.target.closest && e.target.closest('[data-fc-mode]');
     if(m){ fcTimelineMode = m.dataset.fcMode; renderMoneyTimeline(); return; }
-    if(e.target.closest && e.target.closest('#btn-fc-followup')){ renderFollowupModal(); openModal('export-overlay'); }
   });
   document.addEventListener('change', e => { if(e.target.id === 'fc-audit-issue'){ fcAuditIssue = e.target.value; renderTierAudit(); } });
   document.addEventListener('input', e => {
@@ -2534,7 +2492,8 @@ async function loadAllData(silent){
   const spNext = { sheet: spRows || spPrev.sheet || [], oath: spPrev.oath || {}, lastOath: spPrev.lastOath || null, oathError: spPrev.oathError || null };
   // Complaints Alex pursues himself get the 50% share everywhere (see computePayout). Keyed by
   // complaint number — the self-served summons isn't on the master sheets.
-  const selfPursueComplaints = new Set(spParseSheet(spNext.sheet).map(c => c.complaint).filter(Boolean));
+  const spCases = spParseSheet(spNext.sheet), spByComplaint = new Map(spCases.filter(c => c.complaint).map(c => [c.complaint, c]));
+  const selfPursueComplaints = { has: k => spByComplaint.has(k) };
   // Complaint Number -> specific disqualification reason. Joined by COMPLAINT number:
   // disqualified complaints never get a real summons, so there's nothing else to join on.
   const disqMap = {};
@@ -2575,6 +2534,15 @@ async function loadAllData(silent){
       // Rows with no summons number yet (filed, but DEP hasn't issued a summons) are KEPT —
       // they simply can't join the Paid/Requested logs or NYC enrichment until one exists.
       if(!rec.summons && !rec.complaintNumber) continue; // truly empty identity — unusable
+      // A complaint on the Self-Pursue tab is the authority for its summons #, company and hearing date, even though the master
+      // sheet still says "Citizen to Pursue" (and has no summons yet): fill those in here, keep everything else the master row has.
+      const spc = rec.complaintNumber && spByComplaint.get(rec.complaintNumber);
+      if(spc){
+        if(spc.summons) rec.summons = spc.summons;
+        if(spc.company) rec.company = spc.company;
+        if(spc.hearingDate) rec.hearingDate = spc.hearingDate;
+        rec._spOverride = true;
+      }
       const reqMatch = rec.summons ? (reqIdx.get(rec.summons + '|' + normalizeDS(label)) || reqIdx.get(rec.summons + '|')) : null;
       const paidMatch = rec.summons ? (paidIdx.get(rec.summons + '|' + normalizeDS(label)) || paidIdx.get(rec.summons + '|')) : null;
       rec._inPaidLog = !!paidMatch;
@@ -3023,8 +2991,11 @@ function applyPortalSnapshotSP(snap, sp, pifLedger){
   }
   return { seen, fixed };
 }
-async function runReallyGoodRefresh(){
-  const btn = document.getElementById('btn-really-good-refresh');
+/* The live part of Refresh: portal snapshot, then the Apps Script bridge for every still-white row and Self-Pursue case. `quiet` (the Refresh button) reports
+   in the status line only; without it (tests, console) a summary alert is shown. */
+async function runReallyGoodRefresh(opts){
+  const quiet = !!(opts && opts.quiet);
+  const btn = document.getElementById('btn-refresh');
   const wrap = document.getElementById('rgr-bar-wrap');
   const fill = document.getElementById('rgr-bar-fill');
   const text = document.getElementById('rgr-bar-text');
@@ -3032,14 +3003,14 @@ async function runReallyGoodRefresh(){
   const allTargets = appData.merged.filter(r => r.summons && rowClass(r) === '');
   const sp = appData.sp;
   const spCases = (sp && sp.sheet) ? spParseSheet(sp.sheet).filter(c => c.summons) : [];
-  if(!allTargets.length && !spCases.length){ alert('Nothing white to check right now.'); return; }
+  if(!allTargets.length && !spCases.length){ if(!quiet) alert('Nothing white to check right now.'); return; }
 
   btn.disabled = true;
   const pifLedger = loadPIFLedger();
   let changed = 0, spChanged = 0, spChecked = 0;
 
   // 1. The snapshot: instant.
-  setStatus('Really Good Refresh — loading portal snapshot…', true);
+  setStatus('Refreshing — loading portal snapshot…', true);
   const snap = await loadPortalSnapshot();
   let snapNote = 'no portal snapshot could be loaded';
   if(snap){
@@ -3061,7 +3032,7 @@ async function runReallyGoodRefresh(){
     wrap.classList.add('active');
     let done = 0;
     const progress = () => { fill.style.width = (done / asked.length * 100).toFixed(0) + '%'; text.textContent = `live ${done} / ${asked.length}`; };
-    setStatus('Really Good Refresh — checking the live portal…', true); progress();
+    setStatus('Refreshing — checking the live portal…', true); progress();
     const live = { rows: {} };
     const batches = []; for(let i = 0; i < asked.length; i += PORTAL_PROXY_BATCH) batches.push(asked.slice(i, i + PORTAL_PROXY_BATCH));
     let bi = 0;
@@ -3092,7 +3063,8 @@ async function runReallyGoodRefresh(){
   await persistCache();
   renderAll();
   btn.disabled = false;
-  setStatus(liveAnswered ? 'Really Good Refresh complete (live)' : 'Really Good Refresh complete', false);
+  setStatus('Refresh complete' + (liveAnswered ? ' · live portal checked ' + liveAnswered + ' summonses' + (changed ? ', ' + changed + ' updated' : '') : (CFG.portalProxy ? ' · live portal check unavailable, used the snapshot' : '')), false);
+  if(quiet) return;
   alert((liveAnswered ? `Checked ${liveAnswered} of ${liveAsked} summonses against the live NYC portal` + (snap ? ` (plus ${snapNote}).` : '.')
                       : (snap ? `Applied the ${snapNote}.` : 'Nothing could be checked — ' + snapNote + '.')) +
     `\n${changed} rows were actually already resolved — totals updated.` +
@@ -3569,6 +3541,31 @@ function spPayoutEmail(views, me){
       '\n\nPlease let me know if you need anything further to process this.\n\nThank you,\n' + me.name
   };
 }
+/* The email to the OATH clerk for ONE hearing day: who you are, the summonses (each with its ticket link, summons image, the nycidling evidence page and
+   the prior summonses), and a request for the remote-hearing access details. Pure so the tests cover it. `links` = complaint # -> nycidling link. */
+function spClerkEmail(views, me, hearing, links){
+  links = links || {};
+  const list = views.filter(v => v.c.summons), n = list.length, one = n === 1;
+  const day = hearing ? hearing.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
+  const short = hearing ? (hearing.getMonth() + 1) + '/' + hearing.getDate() + '/' + hearing.getFullYear() : '';
+  const lines = list.map((v, i) => {
+    const c = v.c, plate = spPlateOf(c), win = spIdlingWindow(c.description), ev = c.directLink || links[c.complaint] || '';
+    const out = [(i + 1) + '. Summons ' + c.summons + (c.company ? ' — ' + c.company : '') + (plate ? ' — plate ' + plate : '') + (win ? ' — idling ' + win : '')];
+    out.push('   Summons: ' + spTicketFinderUrl(c.summons));
+    out.push('   Summons image: ' + spImageUrl(c.summons));
+    if(ev) out.push('   Evidence (nycidling' + (c.complaint ? ', complaint ' + c.complaint : '') + '): ' + ev);
+    spPriorLinks(c).forEach((p, k) => out.push('   Prior ' + (k + 1) + ': ' + p.text + (p.summons ? ' — ' + spTicketFinderUrl(p.summons) : '')));
+    if(c.priorNote) out.push('   Note: ' + c.priorNote);
+    return out.join('\n');
+  });
+  return {
+    to: SP_CLERK_EMAIL,
+    subject: 'Remote hearing ' + short + ' — citizen petitioner ' + me.name + ' — ' + n + ' summons' + (one ? '' : 'es'),
+    body: 'Hello,\n\nI am the citizen petitioner under the Citizens Air Complaint Program (NYC Admin. Code § 24-182) and I will be appearing remotely at the hearing on ' + day +
+      ' for ' + (one ? 'the summons' : 'the ' + n + ' summonses') + ' below. The summons, summons image and evidence links for ' + (one ? 'it are' : 'each are') + ' included.\n\n' +
+      lines.join('\n\n') + '\n\nPlease send me the remote hearing access information for that day, and let me know if you need anything else from me before then.\n\nThank you,\n' + me.name + '\n' + me.address
+  };
+}
 // The PDF image of the summons itself (the ticket finder's own "View Image of Summons/Notice" button opens exactly this).
 function spImageUrl(s){ return 'https://a820-ecbticketfinder.nyc.gov/GetViolationImage?violationNumber=' + encodeURIComponent(s); }
 // Self-pursued cases NYC shows paid, as one export for the New Money tab: subject says you get 50%, body is the share request,
@@ -3851,20 +3848,18 @@ function renderHomeStats(){
 /* ============================== RENDER: NEW MONEY ============================== */
 function getNewMoneyRows(){
   // Paid in full per NYC (loose match), but no entry in the user's Paid or Requested logs.
-  return appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && isPaidInFull(r));
+  // Self-pursued complaints are NOT here: their paid status comes from OATH via the Self-Pursue tab (spNewMoneyViews), at 50%.
+  return appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFull(r));
 }
+// Self-pursued cases OATH shows paid whose share you haven't asked for yet.
+function spNewMoneyViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested); }
+// Everything that counts as "new money" (home queue, New Money tab): [{rows, sp, count, value}]
+function newMoneyAll(){
+  const rows = getNewMoneyRows(), sp = spNewMoneyViews();
+  return { rows, sp, count: rows.length + sp.length, value: rows.reduce((s, r) => s + r.payout, 0) + sp.reduce((s, v) => s + v.share, 0) };
+}
+const NM_ZERO_NOTE = `<div class="nm-zero" title="NYC lists this ticket as paid in full, but the paid amount hasn't posted to its record yet — it normally fills in within a day or so.">Paid amount is $0 — not posted yet, should update soon</div>`;
 
-function renderSPNewMoney(){
-  const views = spViews().filter(v => v.paid && v.c.summons);
-  const exp = spExportData(views, spMe(), fmtDateMDY(new Date()));
-  document.getElementById('spnm-tag').textContent = views.length ? views.length + ' paid · ' + money(views.reduce((t, v) => t + v.share, 0)) + ' yours · ' + exp.count + ' not yet requested' : 'none paid yet';
-  document.getElementById('btn-export-sp').disabled = !exp.count;
-  document.querySelector('#spnm-table tbody').innerHTML = views.map(v => `<tr>
-    <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.company) || '—'}</td><td>${money(spPenaltyCollected(v.o))}</td>
-    <td><b>${money(v.share)}</b> <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td>
-    <td><a href="${esc(spImageUrl(v.c.summons))}" target="_blank" rel="noopener">View image (PDF)</a></td>
-    <td>${v.requested ? 'Share requested' : 'Not yet requested'}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">No self-pursued case is paid in full yet.</td></tr>`;
-}
 function renderSPExportModal(){
   const exp = spExportData(spViews().filter(v => v.paid && v.c.summons), spMe(), fmtDateMDY(new Date()));
   document.getElementById('export-desc').innerHTML = 'Self-pursued cases NYC shows as <b>paid</b> that you haven\'t marked "share requested". You receive <b>50%</b> of the penalty on these.';
@@ -3883,14 +3878,17 @@ function renderSPExportModal(){
   }));
 }
 function renderNewMoney(){
-  const newMoney = getNewMoneyRows();
+  const nm = newMoneyAll(), newMoney = nm.rows, nmSP = nm.sp;
   const tbody1 = document.querySelector('#newmoney-table tbody');
   tbody1.innerHTML = newMoney.map(r => `
     <tr${r._pifRestoredFrom ? ` title="${esc('A source currently reports "' + r._pifRestoredFrom + '" — kept as Paid in Full because this ticket was confirmed paid earlier.')}"` : ''}><td>${datasetBadge(r.dataset)}</td>
-    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.paidAmount)}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td></tr>`
-  ).join('') || `<tr><td colspan="7" class="empty">Nothing new right now.</td></tr>`;
+    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.paidAmount)}${r.paidAmount > 0 ? '' : NM_ZERO_NOTE}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td><td></td></tr>`
+  ).join('') + nmSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td>
+    <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${money(spPenaltyCollected(v.o))}${spPenaltyCollected(v.o) > 0 ? '' : NM_ZERO_NOTE}</td>
+    <td>${money(v.share)} <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td>
+    <td><label class="check-row"><input type="checkbox" data-nm-share="${esc(v.c.summons)}"> requested</label></td></tr>`).join('') || `<tr><td colspan="8" class="empty">Nothing new right now.</td></tr>`;
 
-  renderSPNewMoney();
+  document.getElementById('btn-export-sp').disabled = !spExportData(spNewMoneyViews(), spMe(), fmtDateMDY(new Date())).count;
 
   const payLag = getLagModels().payment;
   const avgLag = payLag.avg;
@@ -3927,8 +3925,8 @@ function renderNewMoney(){
   }).join('') || `<tr><td colspan="7" class="empty">No pending requests.</td></tr>`;
 
   document.getElementById('newmoney-stats').innerHTML = `
-    <div class="stat-card"><div class="label">New Money Available</div><div class="value success">${newMoney.length}</div></div>
-    <div class="stat-card"><div class="label">Est. Value</div><div class="value orange">${money(newMoney.reduce((s,r)=>s+r.payout,0))}</div></div>
+    <div class="stat-card"><div class="label">New Money Available</div><div class="value success">${nm.count}</div>${nmSP.length ? `<div class="sub">${nmSP.length} self-pursued</div>` : ''}</div>
+    <div class="stat-card"><div class="label">Est. Value</div><div class="value orange">${money(nm.value)}</div></div>
     <div class="stat-card"><div class="label">Pending Requests</div><div class="value blue">${pendingReq.length}</div><div class="sub">${money(totalExpected)} expected</div></div>
     <div class="stat-card" title="Median lag of completed payments is stale here — it only sees requests that already finished, so it can't reflect a pipeline that keeps getting slower. This instead uses the current (still-accruing) wait of requests already past that ${Math.round(avgLag)}d benchmark."><div class="label">Current Payment Lag</div><div class="value blue">${curLag.days.toFixed(0)} days</div><div class="sub">${curLag.n ? `median wait among ${curLag.n} requests already past the ${Math.round(avgLag)}d benchmark` : `not enough overdue requests yet — falling back to the ${payLag.n}-request historical median`}</div></div>
   `;
@@ -4126,7 +4124,9 @@ function renderSelfPursue(){
       const what = e.type === 'clerk' ? `Email <a href="mailto:${esc(SP_CLERK_EMAIL)}">${esc(SP_CLERK_EMAIL)}</a> — ${e.count} case${e.count === 1 ? '' : 's'} for the ${esc(spFmtDay(e.hearing))} hearing`
         : e.type === 'hearing' ? `${e.count} case${e.count === 1 ? '' : 's'} before OATH`
         : `${esc(e.view.c.company || '')} · <a href="${esc(spTicketFinderUrl(e.view.c.summons))}" target="_blank" rel="noopener">${esc(e.view.c.summons)}</a> — default can no longer be vacated after this`;
-      const copy = e.type === 'clerk' && e.summons.length ? ` <button class="btn ghost" data-sp-copy="clerk|${spDayKey(e.hearing)}">📋 Copy summons list</button>` : '';
+      const hk = spDayKey(e.hearing || e.date);
+      const copy = e.type === 'clerk' && e.summons.length ? ` <button class="btn orange" data-sp-copy="clerkmail|${hk}">📋 Copy the email</button> <button class="btn ghost" data-sp-prep="${hk}">Prepare for this hearing ↓</button>`
+        : e.type === 'hearing' && e.summons.length ? ` <button class="btn ghost" data-sp-prep="${hk}">Prepare ↓</button>` : '';
       return `<div class="sp-dl${e.date <= soon ? ' sp-soon' : ''}"><span class="sp-when">${esc(spFmtDay(e.date))}</span><span class="sp-kind">${kind}</span><span>${what}${copy}</span></div>`;
     }).join('');
 
@@ -4147,7 +4147,14 @@ function renderSelfPursue(){
     if(!dayViews.some(v => spPriorLinks(v.c).length)) missing.push('Prior Violation 1 / Prior Violation 2');
   }
   const hasPriorData = views.some(v => spPriorLinks(v.c).length || v.c.priorNote);
-  document.getElementById('sp-day').innerHTML = !dayViews.length ? '<div class="empty">Pick a hearing date above.</div>' :
+  const prepViews = dayViews.filter(v => !v.decided && v.c.summons);
+  const prepMail = prepViews.length ? spClerkEmail(prepViews, me, prepViews[0].hearing, cLinks) : null;
+  const prepHTML = prepMail ? `<div class="sp-day-card sp-prep" style="border-color:var(--orange2)"><h3>✉ Email to the OATH clerk — ${prepViews.length} case${prepViews.length === 1 ? '' : 's'}</h3>
+      <div><span class="sp-k">To</span><a href="mailto:${esc(prepMail.to)}">${esc(prepMail.to)}</a></div><div><span class="sp-k">Subject</span>${esc(prepMail.subject)}</div>
+      <pre class="sp-mail">${esc(prepMail.body)}</pre>
+      <button class="btn orange" data-sp-copy="clerkmail|${esc(spUI.day)}">📋 Copy the email</button>
+      <a class="btn ghost" href="mailto:${esc(prepMail.to)}?subject=${encodeURIComponent(prepMail.subject)}&body=${encodeURIComponent(prepMail.body)}">Open in mail</a></div>` : '';
+  document.getElementById('sp-day').innerHTML = !dayViews.length ? '<div class="empty">Pick a hearing date above.</div>' : prepHTML +
     (missing.length ? `<div class="sp-hint">Not shown yet — add ${missing.map(m => '<b>' + esc(m) + '</b>').join(', ')} column${missing.length === 1 ? '' : 's'} to the Self-Pursue sheet tab to fill these in here.</div>` : '') +
     dayViews.map(v => {
       const priors = spPriorLinks(v.c), cl = v.c.directLink || cLinks[v.c.complaint], win = spIdlingWindow(v.c.description), plate = spPlateOf(v.c);
@@ -4164,6 +4171,7 @@ function renderSelfPursue(){
         ${row('Plate', esc(plate))}${row('Idling window', esc(win))}
         ${row('Offense', esc(spOffenseLabel(v)) !== '—' ? esc(spOffenseLabel(v)) + (v.c.mailIn ? ' · mail-in ' + esc(v.c.mailIn) : '') : '')}
         ${row('Evidence', evidence)}
+        ${v.c.summons ? row('Summons image', `<a href="${esc(spImageUrl(v.c.summons))}" target="_blank" rel="noopener">📄 View image of the summons ↗</a>`) : ''}
         ${priorRows || (hasPriorData ? row('Priors', '<span class="sp-dim">none on file</span>') : '')}
         ${row('Prior note', esc(v.c.priorNote))}${row('Likely outcome', esc(v.c.likely))}</div>`;
     }).join('');
@@ -4174,12 +4182,15 @@ function spWire(){
   root.addEventListener('click', e => {
     const th = e.target.closest('[data-sp-sort]');
     if(th){ const k = th.dataset.spSort; spUI.sortDir = spUI.sortKey === k ? -spUI.sortDir : 1; spUI.sortKey = k; renderSelfPursue(); return; }
+    const prep = e.target.closest('[data-sp-prep]');
+    if(prep){ spUI.day = prep.dataset.spPrep; renderSelfPursue(); const el = document.getElementById('sp-day'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const cp = e.target.closest('[data-sp-copy]');
     if(cp && !cp.disabled){
       const [kind, arg] = cp.dataset.spCopy.split('|'), views = spViews();
       if(kind === 'payout'){ const v = views.find(x => x.c.summons === arg); if(v) spCopy(spEmailText(spPayoutEmail([v], spMe())), cp); }
       else if(kind === 'payoutall'){ const list = views.filter(v => v.paid && !v.requested); if(list.length) spCopy(spEmailText(spPayoutEmail(list, spMe())), cp); }
       else if(kind === 'clerk') spCopy(views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons).map(v => v.c.summons).join('\n'), cp);
+      else if(kind === 'clerkmail'){ const dv = views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons); if(dv.length) spCopy(spEmailText(spClerkEmail(dv, spMe(), dv[0].hearing, spComplaintLinks(dv))), cp); }
       return;
     }
     if(e.target.closest('#sp-mark-seen')){ spMarkSeen(); renderSelfPursue(); }
@@ -4205,8 +4216,7 @@ function spWire(){
    EXACTLY 'paid in full' (stricter than the general New Money list's loose match — a known
    discrepancy in the old app, preserved intentionally) with no Paid/Requested log entry. */
 function buildExportGroups(){
-  const askNow = new Set(fcRequestNow().map(a => a.summons));   // model: respondent paid (even partly), never requested
-  const eligible = appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && (isPaidInFullExact(r) || (r.summons && askNow.has(r.summons))));
+  const eligible = appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFullExact(r));
   const groups = [];
   for(const dsKey of ['atnyc','at','mbt']){
     const label = DATASET_LABELS[dsKey]; // matching value — must stay the real sheet identity
@@ -4305,7 +4315,7 @@ const LS_WEATHER = 'truckNarcWeather';
    needed). Past months are immutable so they cache forever; the current month refreshes
    every 6 hours. WEATHER_SCHEMA_V bump invalidates old cached entries that predate
    precip/snow fields, so they refetch instead of silently missing the new icons. */
-const WEATHER_SCHEMA_V = 2;
+const WEATHER_SCHEMA_V = 3;
 async function fetchMonthTemps(y, m){
   const key = y + '-' + String(m+1).padStart(2,'0');
   let cache = {};
@@ -4318,14 +4328,19 @@ async function fetchMonthTemps(y, m){
   if(new Date(start).getTime() > endTs) return {};
   const end = localDayKey(new Date(endTs));
   try{
-    const res = await fetch('https://archive-api.open-meteo.com/v1/archive?latitude=40.7128&longitude=-74.006&start_date=' + start + '&end_date=' + end + '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&temperature_unit=fahrenheit&timezone=America%2FNew_York');
+    const res = await fetch('https://archive-api.open-meteo.com/v1/archive?latitude=40.7128&longitude=-74.006&start_date=' + start + '&end_date=' + end + '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max,weathercode&hourly=precipitation&temperature_unit=fahrenheit&timezone=America%2FNew_York');
     if(!res.ok) return {};
     const j = await res.json();
     const days = {};
+    const wrain = dsWorkRain((j.hourly || {}).time, (j.hourly || {}).precipitation || []);
     ((j.daily && j.daily.time) || []).forEach((d,i) => {
       const hi = j.daily.temperature_2m_max[i], lo = j.daily.temperature_2m_min[i];
       const precip = (j.daily.precipitation_sum||[])[i], snow = (j.daily.snowfall_sum||[])[i];
-      if(hi != null && lo != null) days[d] = { hi: Math.round(hi), lo: Math.round(lo), precip: precip==null?null:precip, snow: snow==null?null:snow };
+      if(hi != null && lo != null){
+        const wr = wrain[d] || { hours: 0, mm: 0 };
+        days[d] = { hi: Math.round(hi), lo: Math.round(lo), precip: precip==null?null:precip, snow: snow==null?null:snow,
+          w: { date: d, tmaxF: hi, tminF: lo, precipMM: precip || 0, snowCM: snow || 0, windKmh: (j.daily.windspeed_10m_max||[])[i] || 0, rainHours: wr.hours, workMM: wr.mm, code: (j.daily.weathercode||[])[i] } };
+      }
     });
     cache[key] = { ts: Date.now(), v: WEATHER_SCHEMA_V, days };
     try{ localStorage.setItem(LS_WEATHER, JSON.stringify(cache)); }catch(e){}
@@ -4619,7 +4634,6 @@ function calStatCardsHTML(P, ly, lyLabel, word){
 }
 
 function renderCalendar(){
-  renderDayScore();
   const dsFilter = document.getElementById('cal-filter-dataset').value;
   let rows = appData.merged.slice();
   if(dsFilter) rows = rows.filter(r => normalizeDS(r.dataset) === normalizeDS(dsFilter));
@@ -4720,7 +4734,7 @@ function renderCalendar(){
       : (st && st.overtime ? `<div class="sub2 hrs">${st.overtime} overtime truck${st.overtime===1?'':'s'}</div>` : '');
     return `<div class="cal-cell${sel}${spill?' spill':''}${st && st.val ? ' has-score' : ''}" data-date="${key}" ${st ? `data-day="${key}"` : ''} ${tint}>
       <span class="wx-icon"></span>
-      <div class="d">${dateObj.getDate()}<span class="wx"></span></div>
+      <div class="d">${dateObj.getDate()}<span class="wx"></span><span class="dsc"></span></div>
       ${st ? `<div class="cnt">${st.count}</div>${hoursLine}${rate!=null?`<div class="sub2 rate">$${rate}/hr</div>`:''}<div class="sub2">est ${moneyShort(st.est)}</div><div class="sub2">rec'd ${moneyShort(st.received)}</div>` : ''}
       ${st && st.val ? `<div class="cal-score" title="Day value: expected $ per filing from the day's mix of companies and offense tiers (${(st.val.rep*100).toFixed(0)}% repeat offenses, ${(st.val.out*100).toFixed(0)}% out-of-state plates)"><span class="tier tier-${dayValueClass(st.val.ev)}">$${Math.round(st.val.ev)}</span></div>` : ''}
     </div>`;
@@ -4768,6 +4782,10 @@ function renderCalendar(){
       if(cell) cell.textContent = ` ${days[dk].hi}°/${days[dk].lo}°`;
       const icon = grid.querySelector(`[data-date="${dk}"] .wx-icon`);
       if(icon) icon.textContent = weatherIcon(days[dk]);
+      if(DS.model && days[dk].w){
+        const r = dsScoreDay(DS.model, days[dk].w), dsc = grid.querySelector(`[data-date="${dk}"] .dsc`);
+        if(r && dsc){ const c = dsColor(r.score); dsc.innerHTML = '<span class="ds-chip" title="Day Score ' + r.score + ' — ' + esc(r.notes.join(' · ')) + '" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + r.score + '</span>'; }
+      }
     }
   });
 
@@ -5493,7 +5511,7 @@ function dsParseForecast(json){
   }
   return out;
 }
-const DS_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast?latitude=40.75&longitude=-73.99&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max,weathercode&hourly=precipitation&timezone=America%2FNew_York&forecast_days=7';
+const DS_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast?latitude=40.75&longitude=-73.99&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max,weathercode&hourly=precipitation&timezone=America%2FNew_York&forecast_days=10';
 function dsApply(ws){ DS.days = ws.map(w => dsScoreDay(DS.model, w)).filter(Boolean); }
 /* Boot-time, after the first paint, never on the sheet load path: model file + cached weather → render, then a fresh forecast. */
 async function dsLoad(){
@@ -5504,6 +5522,7 @@ async function dsLoad(){
     }
   }catch(e){}
   if(!DS.model){ DS.failed = true; renderDayScore(); return; }
+  dsRepaintCalendar();
   try{
     const c = JSON.parse(localStorage.getItem(DS_CACHE_KEY) || 'null');
     if(c && c.ws){ DS.at = c.at || 0; dsApply(c.ws); renderDayScore(); }
@@ -5517,23 +5536,23 @@ async function dsLoad(){
     DS.at = Date.now(); DS.failed = false; dsApply(ws);
     try{ localStorage.setItem(DS_CACHE_KEY, JSON.stringify({ at: DS.at, ws })); }catch(e){}
   }catch(e){ DS.failed = !DS.days.length; }
+  renderDayScore();
+  dsRepaintCalendar();
 }
 
-/* 7-day outlook at the top of the Calendar tab. */
+/* The 10-day outlook on Home, and a score on every past Calendar day (archive weather → same model). */
+function dsRepaintCalendar(){ try{ const c = document.getElementById('tab-calendar'); if(c && c.classList.contains('active') && appData && appData.merged && appData.merged.length) renderCalendar(); }catch(e){} }
 function renderDayScore(){
-  const el = document.getElementById('cal-dayscore'); if(!el) return;
-  if(!DS.days.length){ el.innerHTML = '<h2>Day Score <span class="tag">forecast</span></h2><div class="ds-note">' + (DS.failed ? "Couldn't reach the weather forecast, so there's no Day Score right now." : 'Loading the forecast…') + '</div>'; return; }
+  const el = document.getElementById('home-dayscore'); if(!el) return;
+  if(!DS.days.length){ el.innerHTML = '<div class="ds-note">' + (DS.failed ? "Day Score: couldn't reach the weather forecast." : 'Day Score: loading the forecast…') + '</div>'; return; }
   const todayKey = localDayKey(new Date());
   const chip = v => { const c = dsColor(v); return '<span class="ds-chip" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + v + '</span>'; };
-  const t = DS.days.find(d => d.weather.date === todayKey) || DS.days[0];
-  el.innerHTML = '<h2>Day Score <span class="tag">next 7 days</span></h2>' +
-    '<div class="ds-head"><span>' + chip(t.score) + '</span><span class="sub">' + (t.weather.date === todayKey ? 'Today' : 'Next day') + ': ' + esc(t.notes.slice(0, 3).join(' · ')) + '</span></div>' +
-    '<div class="ds-row">' + DS.days.map(d => {
-      const p = d.weather.date.split('-').map(Number), dn = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short' });
-      return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + '</div>' + chip(d.score) +
-        '<div>' + dsIcon(d.weather) + '</div><div class="tm">' + Math.round(d.weather.tmaxF) + '° / ' + Math.round(d.weather.tminF != null ? d.weather.tminF : d.weather.tmaxF) + '°</div></div>';
-    }).join('') + '</div>' +
-    '<div class="ds-note">0-100: how promising the day looks for finding idling trucks (cold and hot beat mild; rain, snow, weekends and holidays are low). Fitted on your own filming days; it explains only ~13% of day-to-day variation, so treat it as a nudge.</div>';
+  el.title = 'Day Score 0-100: how promising each day looks for finding idling trucks (cold and hot beat mild; rain, snow, weekends and holidays are low). Fitted on your own filming days; it explains only ~13% of day-to-day variation, so treat it as a nudge. Hover a day for the reasons.';
+  el.innerHTML = '<div class="ds-row">' + DS.days.map(d => {
+    const p = d.weather.date.split('-').map(Number), dn = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short' });
+    return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + ' ' + p[1] + '/' + p[2] + '</div>' + chip(d.score) +
+      '<div>' + dsIcon(d.weather) + '</div><div class="tm">' + Math.round(d.weather.tmaxF) + '°/' + Math.round(d.weather.tminF != null ? d.weather.tminF : d.weather.tmaxF) + '°</div></div>';
+  }).join('') + '</div>';
 }
 
 /* ============================== MAP TAB ==============================
@@ -5733,6 +5752,7 @@ function fcMoneyCards(coming, egt){
 function renderDashboard(){
   const all = appData.merged;
   const now = Date.now();
+  renderDayScore();
 
   // ---- money strip ----
   const received = all.reduce((s,r)=>s+receivedFor(r),0);
@@ -5759,9 +5779,9 @@ function renderDashboard(){
 
   // ---- action queue (just New Money now) ----
   const lag = getLagModels();
-  const newMoney = getNewMoneyRows();
+  const nmAll = newMoneyAll();
   const q = [
-    { n:newMoney.length, title:'New money ready to claim', sub:'NYC shows paid in full, not yet requested', val:newMoney.reduce((s,r)=>s+r.payout,0), tab:'newmoney', color:'var(--success)' }
+    { n:nmAll.count, title:'New money ready to claim', sub:'NYC shows paid in full, not yet requested', val:nmAll.value, tab:'newmoney', color:'var(--success)' }
   ].filter(x => x.n > 0);
   document.getElementById('dash-queue-tag').textContent = q.length ? q.reduce((s,x)=>s+x.n,0).toLocaleString() + ' items' : 'all clear';
   document.getElementById('dash-queue').innerHTML = q.map(x => `
@@ -5858,12 +5878,14 @@ function renderDashboard(){
 }
 
 const US_STATES = { AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming' };
+// Plates the sheet reads as a state that turned out not to be one: they are NOT counted. (Alex, 12/15/2026: the Alaska one isn't Alaska.)
+const PLATE_NOT_COUNTED = new Set(['AK']);
 const BONUS_PROVINCES = { ON:'Ontario', QC:'Québec' }; // seen in the data but not part of the 50-state count
 function renderPlatesWidget(){
   const seen = new Set(), bonusSeen = new Set();
   appData.merged.forEach(r => {
     const st = String(r.licenseState||'').toUpperCase().trim();
-    if(US_STATES[st]) seen.add(st);
+    if(US_STATES[st] && !PLATE_NOT_COUNTED.has(st)) seen.add(st);
     else if(BONUS_PROVINCES[st]) bonusSeen.add(st);
   });
   const missing = Object.keys(US_STATES).filter(k => !seen.has(k)).sort();
@@ -6435,6 +6457,11 @@ function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', ()=>closeModal(el.dataset.close)));
 document.getElementById('btn-rules').addEventListener('click', ()=>openModal('rules-overlay'));
+document.getElementById('newmoney-table').addEventListener('change', e => {
+  const t = e.target; if(!t.matches || !t.matches('[data-nm-share]')) return;
+  const map = spLoadJSON(LS_SP_SHARE, {}); if(t.checked) map[t.dataset.nmShare] = new Date().toISOString(); else delete map[t.dataset.nmShare];
+  spSaveJSON(LS_SP_SHARE, map); renderNewMoney(); if(typeof renderSelfPursue === 'function') renderSelfPursue(); renderDashboard();
+});
 document.getElementById('btn-export-email').addEventListener('click', ()=>{ renderExportModal(); openModal('export-overlay'); });
 document.getElementById('btn-export-sp').addEventListener('click', ()=>{ const d = document.getElementById('export-desc'); if(d && !d.dataset.orig) d.dataset.orig = d.innerHTML; renderSPExportModal(); openModal('export-overlay'); });
 document.getElementById('btn-settings').addEventListener('click', ()=>{
@@ -6488,9 +6515,8 @@ document.getElementById('btn-save-settings').addEventListener('click', () => {
   loadAllData(false);
 });
 document.getElementById('btn-refresh').addEventListener('click', () => {
-  loadAllData(false).catch(e => { console.error(e); setStatus('Refresh failed — showing last known data', false); });
+  loadAllData(false).then(() => runReallyGoodRefresh({ quiet: true })).catch(e => { console.error(e); setStatus('Refresh failed — showing last known data', false); });
 });
-document.getElementById('btn-really-good-refresh').addEventListener('click', runReallyGoodRefresh);
 spWire();
 fcWire();
 document.getElementById('home-filter-stage').addEventListener('change', renderHome);
