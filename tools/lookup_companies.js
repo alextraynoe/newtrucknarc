@@ -17,7 +17,8 @@ const EXTRA_TABS = ['879915234', '1900607470'];   // Requested, Paid (used by bu
 function loadApp(){
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   let src = html.match(/<script>([\s\S]*)<\/script>/)[1];
-  const snap = JSON.parse(src.match(/let CT_SNAPSHOT = (\{[\s\S]*?\});\nfunction ctSnapshotData/)[1]);
+  const nycFile = path.join(ROOT, 'data', 'company_nyc.json');   // from tools/company_nyc.js; the copy inside index.html is only the fallback
+  const snap = fs.existsSync(nycFile) ? JSON.parse(fs.readFileSync(nycFile, 'utf8')) : JSON.parse(src.match(/let CT_SNAPSHOT = (\{[\s\S]*?\});\nfunction ctSnapshotData/)[1]);
   src = src.slice(0, src.indexOf('/* ============================== RENDER: HOME'));
   const sb = { localStorage:{getItem:()=>null,setItem(){},removeItem(){}}, location:{protocol:'https:'}, document:{getElementById:()=>({textContent:'',className:'',insertAdjacentElement(){}})}, console, structuredClone:o=>JSON.parse(JSON.stringify(o)), fetch(){}, AbortController:class{constructor(){this.signal=null}abort(){}}, setTimeout, clearTimeout };
   vm.createContext(sb); vm.runInContext(src, sb);
@@ -31,6 +32,7 @@ async function getJSON(url, params, tries = 5){
       const r = await fetch(u, { signal: ac.signal }); clearTimeout(t);
       if(r.ok) return await r.json();
       if(r.status < 500 && r.status !== 429) return null;
+      if(r.status === 429) await new Promise(r => setTimeout(r, 4000 * (i + 1)));   // FMCSA throttles bursts; back off properly
     }catch(e){}
     await new Promise(r => setTimeout(r, 900 * (i + 1) + Math.random() * 400));
   }
@@ -38,7 +40,7 @@ async function getJSON(url, params, tries = 5){
 }
 async function getCSV(gid){
   const f = path.join(CACHE, 'sheet_' + gid + '.csv');
-  if(!fs.existsSync(f) || process.argv.includes('--refresh')){
+  if(!fs.existsSync(f) || process.argv.includes('--refresh-sheets')){
     const r = await fetch(`https://docs.google.com/spreadsheets/d/e/${PUB}/pub?gid=${gid}&single=true&output=csv`);
     if(!r.ok) throw new Error('sheet ' + gid + ' HTTP ' + r.status);
     fs.writeFileSync(f, await r.text());
@@ -75,9 +77,11 @@ async function lookup(pat){
   const [oath, dos, fm] = await Promise.all([
     getJSON(OATH, { $select: OATH_SELECT, $where: `upper(respondent_last_name) like '${pat}' AND violation_date between '2022-01-01T00:00:00' and '2024-12-31T23:59:59'` }),
     getJSON('https://data.ny.gov/resource/n9v6-gdp6.json', { $select: 'current_entity_name,initial_dos_filing_date,jurisdiction,entity_type,county', $where: `upper(current_entity_name) like '${pat}'`, $limit: '8' }),
-    getJSON('https://data.transportation.gov/resource/az4n-8mr2.json', { $select: 'legal_name,dba_name,phy_state,power_units,total_drivers,carrier_operation,add_date', $where: `upper(legal_name) like '${pat}' OR upper(dba_name) like '${pat}'`, $limit: '8' })
+    process.argv.includes('--no-fmcsa') ? undefined : getJSON('https://data.transportation.gov/resource/az4n-8mr2.json', { $select: 'legal_name,dba_name,phy_state,power_units,total_drivers,carrier_operation,add_date', $where: `upper(legal_name) like '${pat}' OR upper(dba_name) like '${pat}'`, $limit: '8' })
   ]);
-  if(oath === undefined || dos === undefined || fm === undefined) return undefined;   // transient — try again next run
+  if(oath === undefined || dos === undefined) return undefined;   // transient — try again next run
+  // FMCSA is the one that rate-limits: keep everything else, mark the fleet record pending, and retry just that company next run
+  const fmPending = fm === undefined;
   const pick = (rows, f) => (rows || []).slice().sort((a, b) => String(a[f]).length - String(b[f]).length)[0] || null;
   const d = pick(dos, 'current_entity_name'), m = pick(fm, 'legal_name');
   const o = (oath && oath[0]) || {};
@@ -85,6 +89,7 @@ async function lookup(pat){
   return {
     oath: { i_n:num('i_n'), i_pen:num('i_pen'), i_paid:num('i_paid'), i_dism:num('i_dism'), i_dflt:num('i_dflt'), i_third:num('i_third'), i_second:num('i_second'), o_n:num('o_n'), o_paid:num('o_paid'), o_dism:num('o_dism'), o_dflt:num('o_dflt') },
     dos: d ? { n:dos.length, year:+String(d.initial_dos_filing_date).slice(0, 4) || null, ny:d.jurisdiction === 'New York', type:d.entity_type, county:d.county } : null,
+    fmPending: fmPending || undefined,
     fm: m ? { n:fm.length, state:m.phy_state, pu:+m.power_units || 0, dr:+m.total_drivers || 0, op:m.carrier_operation } : null
   };
 }
@@ -117,13 +122,31 @@ async function lookup(pat){
   console.log('universe:', universe.size, 'companies (', alexN, 'you filed on before clustering; NYC training set adds the rest )');
 
   // ---- resume ----
-  const f = path.join(CACHE, 'lookups.jsonl'); const done = new Map();
+  const f = path.join(ROOT, 'data', 'company_lookups.jsonl'); const done = new Map();
   if(fs.existsSync(f) && !process.argv.includes('--refresh')) for(const line of fs.readFileSync(f, 'utf8').split('\n')) if(line.trim()){ try{ const o = JSON.parse(line); done.set(o.key, o); }catch(e){} }
+  // Idling record (i_*) is recomputed from the bulk download whenever it is there — no API calls, always current. dos / fm / o_* stay as looked up.
+  const byFile = path.join(CACHE, 'oath_by_respondent.json');
+  if(fs.existsSync(byFile)){
+    const names = JSON.parse(fs.readFileSync(byFile, 'utf8')), idx = new Map();
+    for(const r of names){ const c = r[0][0] || ''; (idx.get(c) || idx.set(c, []).get(c)).push(r); }
+    const IK = ['i_n', 'i_pen', 'i_paid', 'i_dism', 'i_dflt', 'i_third', 'i_second'], pick = [1, 2, 3, 4, 5, 6, 7];
+    let upd = 0;
+    for(const o of done.values()){
+      if(!o.pat || !o.oath) continue;
+      const re = new RegExp('^' + o.pat.replace(/''/g, "'").replace(/[.*+?^${}()|[\]\\]/g, m => m === '%' ? m : '\\' + m).replace(/%/g, '.*'), 'i');
+      const sums = new Array(7).fill(0), first = o.pat[0].toUpperCase();
+      for(const r of (idx.get(first) || [])) if(re.test(r[0])) for(let k = 0; k < 7; k++) sums[k] += r[pick[k]];
+      IK.forEach((k, j) => { if(o.oath[k] !== sums[j]){ o.oath[k] = sums[j]; } }); upd++;
+    }
+    fs.writeFileSync(f, [...done.values()].map(o => JSON.stringify(o)).join('\n') + '\n');
+    console.log('idling records refreshed from the bulk download for', upd, 'companies');
+  }
   // the join keys changed when the name rules did (11/27/2026); a cached lookup with the SAME NYC name pattern is the same lookup, so reuse it
   const byPat = new Map(); for(const o of done.values()) if(o.pat && !byPat.has(o.pat)) byPat.set(o.pat, o);
   const reuse = fs.createWriteStream(f, { flags:'a' }); let reused = 0;
   for(const u of universe.values()){ if(done.has(u.key)) continue; const pat = likePattern(u.raw); const hit = pat && byPat.get(pat); if(hit){ const o = { ...hit, key:u.key, raw:u.raw }; reuse.write(JSON.stringify(o) + '\n'); done.set(u.key, o); reused++; } }
   reuse.end(); if(reused) console.log('reused', reused, 'cached lookups under new keys');
+  for(const [k, o] of [...done]) if(o.fmPending) done.delete(k);   // fleet record was throttled last time: look the company up again
   const todo = [...universe.values()].filter(u => !done.has(u.key)).sort((a, b) => b.filings - a.filings);
   console.log('cached:', done.size, '| to look up:', todo.length);
   const out = fs.createWriteStream(f, { flags: process.argv.includes('--refresh') ? 'w' : 'a' });
@@ -137,7 +160,7 @@ async function lookup(pat){
       if(ok % 100 === 0) console.log(`  ${ok}/${todo.length} done · ${gaveUp} gave up · ${Math.round((Date.now() - t0) / 1000)}s`);
     }
   }
-  await Promise.all(Array.from({ length: 5 }, worker));
+  await Promise.all(Array.from({ length: 3 }, worker));
   out.end();
   console.log(`finished: ${ok} looked up, ${skipped} had no usable name pattern, ${gaveUp} gave up (re-run to retry) in ${Math.round((Date.now() - t0) / 1000)}s`);
 })();

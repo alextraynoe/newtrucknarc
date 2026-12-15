@@ -42,6 +42,7 @@ const SCORES = { generated: '2026-11-26', bands: [20, 35, 55, 75, 95, 120, 150, 
   GOTOUR: [1, 10, 'high', 5, 'bus limo · NYC idling: 300 tickets', 12, 100, 300, 0.07],
   ACTIONCARTINGENVIRONMENTAL: [6, 121, 'medium', 3, 'waste env', 130, 100, 414, 0.97]
 } };
+let NYCFILE = null;
 function makePage({ nyc = 'ok', failTimes = 0, timerScale = 1, snapshot = false, snapshotAgeDays = 0, scores = false } = {}){
   const calls = { grouped: 0, total: 0, other: 0, years: [], inFlight: 0, maxInFlight: 0 };
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost:8765/index.html', pretendToBeVisual: true });
@@ -69,6 +70,7 @@ function makePage({ nyc = 'ok', failTimes = 0, timerScale = 1, snapshot = false,
         : [{ n: String(Math.round(10000 * w)), pen: String(Math.round(4000000 * w)) }];
       return new Promise(res => realSetTimeout(() => { calls.inFlight--; res({ ok: true, json: async () => body }); }, 20));
     }
+    if(url.includes('company_nyc.json')) return NYCFILE ? Promise.resolve({ ok: true, json: async () => NYCFILE }) : Promise.resolve({ ok: false, status: 404 });
     if(url.includes('company_scores.json')) return scores ? Promise.resolve({ ok: true, json: async () => SCORES }) : Promise.resolve({ ok: false, status: 404 });
     let b = '';
     if(url.includes('gid=161715193')) b = masterCSV();
@@ -294,6 +296,17 @@ const openTab = p => p.$('[data-tab=tiers]').click();
     t('snapshot: Con Ed spellings merged into one row', rows.filter(r => r[1] === 'CON EDISON').length, 1);
     t('snapshot: your filings joined to it', (rows.find(r => r[1] === 'AMAZON') || [])[8], '3');
     t('snapshot: rated companies only by default (every row has a NYC $ figure)', rows.every(r => r[2] !== '—'), true);
+  }
+  // ---- 5b. the weekly-built file (data/company_nyc.json) wins over a stale built-in copy, and needs no live NYC call ----
+  {
+    NYCFILE = { fetchedAt: Date.now() - 86400000, years: [2022, 2023, 2024], total: { n: 1000000, pen: 40000000 }, rows: [['ZZFILE TRUCKING CORP', 900, 900000, 800, 10, 20, 30, 40], ['ZZSECOND HAULING CORP', 500, 100000, 300, 10, 20, 0, 0]] };
+    const p = makePage({ snapshot: true, snapshotAgeDays: 30 });
+    await ready(p);
+    openTab(p);
+    await until(() => /ZZFILE/.test(p.$('#ct-table').textContent), 5000);
+    t('file: the tab shows the data from company_nyc.json', /ZZFILE/.test(p.$('#ct-table').textContent), true);
+    t('file: a fresh file means no live NYC requests at all', [p.calls.grouped, p.calls.total], [0, 0]);
+    NYCFILE = null;
   }
   // ---- 6. snapshot gone stale + NYC down: still shows the snapshot, with a note ----
   {

@@ -369,23 +369,17 @@
 .city-map{height:min(720px,72vh);min-height:380px;border-radius:9px;overflow:hidden;background:#eef1f5}
 .city-map .empty{padding:30px;text-align:center}
 
-.today-card{border-radius:18px;padding:16px 18px;margin-bottom:14px;color:#fff;position:relative;overflow:hidden;
-  background:linear-gradient(135deg,#121a45 0%,#431f80 55%,#8c2e73 100%);box-shadow:0 6px 18px rgba(40,20,90,.25)}
-.today-card::after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.07);right:-60px;top:-110px;pointer-events:none}
-.tc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:1}
-.tc-count b{display:block;font-size:64px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-.tc-count span,.tc-rate span{font-size:13px;font-weight:500;color:rgba(255,255,255,.72)}
-.tc-rate{text-align:center}.tc-rate b{display:block;font-size:34px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
-.tc-mascot{width:130px;height:auto;max-height:136px;object-fit:contain;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
-.tc-score{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;position:relative;z-index:1;font-size:13px}
-.ds-chip{display:inline-block;padding:2px 9px;border-radius:99px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid rgba(255,255,255,.35)}
-.tc-notes{color:rgba(255,255,255,.78)}
-.tc-outlook{display:flex;gap:6px;margin-top:10px;position:relative;z-index:1;overflow-x:auto}
-.tc-day{flex:1 0 62px;background:rgba(255,255,255,.1);border-radius:10px;padding:6px 4px;text-align:center;font-size:11px}
-.tc-day.today{outline:2px solid rgba(255,255,255,.55)}
-.tc-day .dn{opacity:.8;font-weight:600}.tc-day .tm{opacity:.85;font-variant-numeric:tabular-nums}
-.tc-day .ds-chip{margin:3px 0;font-size:13px;padding:1px 8px}
-@media(max-width:560px){.tc-count b{font-size:48px}.tc-mascot{width:100px}.tc-rate b{font-size:26px}}
+.ds-panel{margin-bottom:14px}
+.ds-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.ds-head .sub{font-size:12px;color:var(--muted,#6b7280)}
+.ds-chip{display:inline-block;padding:2px 9px;border-radius:99px;font-weight:700;font-variant-numeric:tabular-nums}
+.ds-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
+.ds-day{border:1px solid #e5e7eb;border-radius:10px;padding:7px 2px;text-align:center;font-size:12px;background:#fff}
+.ds-day.today{border-color:#6366f1;box-shadow:0 0 0 1px #6366f1}
+.ds-day .dn{font-weight:600;color:#374151}.ds-day .tm{color:#6b7280;font-variant-numeric:tabular-nums;font-size:11px}
+.ds-day .ds-chip{margin:4px 0;font-size:14px}
+.ds-note{font-size:12px;color:#6b7280;margin-top:8px}
+@media(max-width:560px){.ds-day{font-size:11px;padding:5px 0}.ds-day .ds-chip{font-size:12px;padding:1px 6px}}
 </style>
 </head>
 <body>
@@ -427,7 +421,6 @@
 
   <!-- DASHBOARD (new home) -->
   <section class="tab-content active" id="tab-dash">
-    <div id="today-card"></div>
     <div class="grid" id="dash-money"></div>
     <div class="panel">
       <h2>Stuff <span class="tag" id="dash-queue-tag"></span></h2>
@@ -559,6 +552,7 @@
 
   <!-- CALENDAR -->
   <section class="tab-content" id="tab-calendar">
+    <div class="panel ds-panel" id="cal-dayscore"></div>
     <div class="grid" id="cal-stats"></div>
     <div class="panel">
       <h2>Hours Worked &amp; Hourly Rate <span class="tag" id="cal-label">This month</span></h2>
@@ -4625,6 +4619,7 @@ function calStatCardsHTML(P, ly, lyLabel, word){
 }
 
 function renderCalendar(){
+  renderDayScore();
   const dsFilter = document.getElementById('cal-filter-dataset').value;
   let rows = appData.merged.slice();
   if(dsFilter) rows = rows.filter(r => normalizeDS(r.dataset) === normalizeDS(dsFilter));
@@ -5393,14 +5388,13 @@ function goToTab(name){
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
-/* ============================== TODAY CARD: DAY SCORE + MASCOT ==============================
-   Ported from the iOS app (DayScoreService.swift / TodayMascot.swift) so both read the same model.
+/* ============================== DAY SCORE (Calendar tab) ==============================
+   Ported from the iOS app (DayScoreService.swift) so both read the same model.
    DAY SCORE (0-100) = how promising a day looks for finding idling trucks, from the forecast and the calendar:
    a log-linear fit on your own 318 weekday filming days (temperature does almost all of it — cold and very hot
    beat mild; rain -3%/-13%; holidays and weekends are low), turned into a percentile of the days you actually work
    (data/day_score_model.json, refit with tools/day_score/). Honest skill is modest (≈13% of day-to-day variation).
-   MASCOT: 15 situations (assets/mascot/mascot_NN.png, slogan baked into each image); every mood that is true right now
-   is listed most-notable first and the card shows one of the top three — tap him for the next. */
+   Shown as a 7-day outlook at the top of the Calendar tab. */
 let DS = { model: null, days: [], failed: false, at: 0 };
 const DS_CACHE_KEY = 'truckNarcDayScore', DS_TTL_MS = 30 * 60000;
 function dsDayNumber(key){ const p = key.split('-').map(Number); return Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000); }
@@ -5509,10 +5503,10 @@ async function dsLoad(){
       if(r.ok) DS.model = await r.json();
     }
   }catch(e){}
-  if(!DS.model){ DS.failed = true; renderTodayCard(); return; }
+  if(!DS.model){ DS.failed = true; renderDayScore(); return; }
   try{
     const c = JSON.parse(localStorage.getItem(DS_CACHE_KEY) || 'null');
-    if(c && c.ws){ DS.at = c.at || 0; dsApply(c.ws); renderTodayCard(); }
+    if(c && c.ws){ DS.at = c.at || 0; dsApply(c.ws); renderDayScore(); }
   }catch(e){}
   if(Date.now() - DS.at < DS_TTL_MS && DS.days.length) return;
   try{
@@ -5523,94 +5517,23 @@ async function dsLoad(){
     DS.at = Date.now(); DS.failed = false; dsApply(ws);
     try{ localStorage.setItem(DS_CACHE_KEY, JSON.stringify({ at: DS.at, ws })); }catch(e){}
   }catch(e){ DS.failed = !DS.days.length; }
-  renderTodayCard();
 }
 
-/* ---- mascot ---- */
-const MASCOT_BLANK = 1, MASCOT_STARTING = 2, MASCOT_FRESH = 3, MASCOT_STALLED = 4, MASCOT_BEHIND = 5, MASCOT_ON_PACE = 6, MASCOT_AHEAD = 7, MASCOT_ROLLING = 8,
-      MASCOT_SOLID = 9, MASCOT_BIG = 10, MASCOT_BEST = 11, MASCOT_MONEY_BUILDING = 12, MASCOT_MONEY_DAY = 13, MASCOT_REPEAT = 14, MASCOT_SPOTS = 15;
-const MASCOT_T = { solidAt: 5, bigAt: 10, moneyBuildingAt: 50, moneyDayAt: 150, differentBlocksAt: 3, freshMinutes: 20, stalledMinutes: 60 };
-function mascotPayout(offense){ return offense <= 1 ? 87.5 : offense === 2 ? 110 : 150; }   // face value: 25% of the fine by tier
-/* f = {count, minutesSinceLast|null, inLastHour, paceGap|null, expectedNow, bestDay, payout, repeatOffenders, blocks} → moods true now, most notable first */
-function mascotApplicable(f){
-  const out = [], T = MASCOT_T, band = Math.max(1, 0.2 * (f.expectedNow || 0));
-  if(f.bestDay > 0 && f.count >= T.solidAt && f.count >= 0.75 * f.bestDay) out.push(MASCOT_BEST);
-  if(f.payout > T.moneyDayAt) out.push(MASCOT_MONEY_DAY);
-  if(f.count >= T.bigAt) out.push(MASCOT_BIG);
-  if(f.count >= T.solidAt) out.push(MASCOT_SOLID);
-  if(f.paceGap != null && f.paceGap > band) out.push(MASCOT_AHEAD);
-  if(f.inLastHour >= 2) out.push(MASCOT_ROLLING);
-  if(f.minutesSinceLast != null && f.minutesSinceLast < T.freshMinutes) out.push(MASCOT_FRESH);
-  if(f.repeatOffenders >= 1) out.push(MASCOT_REPEAT);
-  if(f.blocks >= T.differentBlocksAt) out.push(MASCOT_SPOTS);
-  if(f.payout > T.moneyBuildingAt) out.push(MASCOT_MONEY_BUILDING);
-  if(f.paceGap != null && Math.abs(f.paceGap) <= band) out.push(MASCOT_ON_PACE);
-  if(f.count >= 1 && f.count <= 2) out.push(MASCOT_STARTING);
-  if(f.paceGap != null && f.paceGap < -band) out.push(MASCOT_BEHIND);
-  if(f.minutesSinceLast != null && f.minutesSinceLast >= T.stalledMinutes) out.push(MASCOT_STALLED);
-  if(f.count === 0) out.push(MASCOT_BLANK);
-  return out.length ? out : [MASCOT_BLANK];
-}
-/* Today's numbers from the sheet rows (incident time, not submission time). `now` is a Date. Pace = trucks by this time of day on
-   your recent working weekdays (5+ trucks) — needs 6 such days and a non-weekend. */
-function mascotFacts(rows, now){
-  const todayKey = localDayKey(now), byDay = {};
-  for(const r of rows){
-    const d = incidentDateOf(r); if(!d) continue;
-    const k = localDayKey(d); (byDay[k] || (byDay[k] = [])).push(d);
-  }
-  const mine = rows.filter(r => { const d = incidentDateOf(r); return d && localDayKey(d) === todayKey && d <= now; });
-  const times = mine.map(r => incidentDateOf(r));
-  const f = { count: mine.length, minutesSinceLast: null, inLastHour: 0, paceGap: null, expectedNow: 0, bestDay: 0, payout: 0, repeatOffenders: 0, blocks: 0 };
-  if(times.length){
-    f.minutesSinceLast = Math.max(0, (now - Math.max(...times)) / 60000);
-    f.inLastHour = times.filter(t => now - t >= 0 && now - t <= 3600000).length;
-  }
-  f.payout = mine.reduce((s, r) => s + mascotPayout(offenseFor(r)), 0);
-  f.repeatOffenders = mine.filter(r => offenseFor(r) >= 2).length;
-  f.blocks = new Set(mine.map(r => (r._block && (r._block.label || r._block.key || JSON.stringify(r._block))) || '').filter(Boolean)).size;
-  for(const k of Object.keys(byDay)) if(k < todayKey) f.bestDay = Math.max(f.bestDay, byDay[k].length);
-  const nowTod = now.getHours() + now.getMinutes() / 60, dow = now.getDay();
-  if(dow !== 0 && dow !== 6){
-    const cutoff = localDayKey(new Date(now.getTime() - 120 * 86400000));
-    const days = Object.keys(byDay).filter(k => k >= cutoff && k < todayKey && byDay[k].length >= 5 && !isWeekendKey(k));
-    if(days.length >= 6){
-      const upto = days.map(k => byDay[k].filter(d => d.getHours() + d.getMinutes() / 60 <= nowTod).length);
-      const total = days.reduce((s, k) => s + byDay[k].length, 0) / days.length;
-      const exp = upto.reduce((a, b) => a + b, 0) / days.length;
-      if(exp >= 0.03 * total){ f.expectedNow = exp; f.paceGap = f.count - exp; }
-    }
-  }
-  return f;
-}
-const TODAY = { tick: Math.floor(Math.random() * 30) };
-function renderTodayCard(){
-  const el = document.getElementById('today-card'); if(!el) return;
-  const now = new Date(), rows = (appData && appData.merged) || [];
-  const f = mascotFacts(rows, now), list = mascotApplicable(f);
-  const mood = list[TODAY.tick % Math.min(list.length, 3)];
-  const times = rows.map(r => incidentDateOf(r)).filter(d => d && localDayKey(d) === localDayKey(now) && d <= now).sort((a, b) => a - b);
-  const span = times.length >= 2 ? Math.max(1, (times[times.length - 1] - times[0]) / 3600000) : 0;
-  const rate = span ? (f.count / span).toFixed(1) : '—';
-  const todayKey = localDayKey(now), todayScore = DS.days.find(d => d.weather.date === todayKey);
-  const chip = (v, big) => { const c = dsColor(v); return '<span class="ds-chip" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + (big ? 'Day Score ' : '') + v + '</span>'; };
-  let scoreRow = '';
-  if(todayScore) scoreRow = '<div class="tc-score">' + chip(todayScore.score, true) + '<span>' + dsIcon(todayScore.weather) + ' ' + Math.round(todayScore.weather.tmaxF) + '° / ' + Math.round(todayScore.weather.tminF != null ? todayScore.weather.tminF : todayScore.weather.tmaxF) + '°</span><span class="tc-notes">' + esc(todayScore.notes.slice(0, 2).join(' · ')) + '</span></div>';
-  else if(DS.failed) scoreRow = '<div class="tc-score"><span class="tc-notes">Day Score unavailable (couldn\'t reach the forecast).</span></div>';
-  let outlook = '';
-  if(DS.days.length > 1){
-    outlook = '<div class="tc-outlook">' + DS.days.map(d => {
+/* 7-day outlook at the top of the Calendar tab. */
+function renderDayScore(){
+  const el = document.getElementById('cal-dayscore'); if(!el) return;
+  if(!DS.days.length){ el.innerHTML = '<h2>Day Score <span class="tag">forecast</span></h2><div class="ds-note">' + (DS.failed ? "Couldn't reach the weather forecast, so there's no Day Score right now." : 'Loading the forecast…') + '</div>'; return; }
+  const todayKey = localDayKey(new Date());
+  const chip = v => { const c = dsColor(v); return '<span class="ds-chip" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + v + '</span>'; };
+  const t = DS.days.find(d => d.weather.date === todayKey) || DS.days[0];
+  el.innerHTML = '<h2>Day Score <span class="tag">next 7 days</span></h2>' +
+    '<div class="ds-head"><span>' + chip(t.score) + '</span><span class="sub">' + (t.weather.date === todayKey ? 'Today' : 'Next day') + ': ' + esc(t.notes.slice(0, 3).join(' · ')) + '</span></div>' +
+    '<div class="ds-row">' + DS.days.map(d => {
       const p = d.weather.date.split('-').map(Number), dn = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short' });
-      return '<div class="tc-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + '</div>' + chip(d.score) +
+      return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + '</div>' + chip(d.score) +
         '<div>' + dsIcon(d.weather) + '</div><div class="tm">' + Math.round(d.weather.tmaxF) + '° / ' + Math.round(d.weather.tminF != null ? d.weather.tminF : d.weather.tmaxF) + '°</div></div>';
-    }).join('') + '</div>';
-  }
-  const n = f.count;
-  el.innerHTML = '<div class="today-card"><div class="tc-top"><div class="tc-count"><b>' + n + '</b><span>' + (n === 1 ? 'truck so far' : 'trucks so far') + '</span></div>' +
-    '<img class="tc-mascot" id="tc-mascot" src="assets/mascot/mascot_' + String(mood).padStart(2, '0') + '.png" alt="Mascot" title="Tap for another mood">' +
-    '<div class="tc-rate"><b>' + rate + '</b><span>per hr</span></div></div>' + scoreRow + outlook + '</div>';
-  const img = document.getElementById('tc-mascot');
-  if(img) img.addEventListener('click', () => { TODAY.tick++; renderTodayCard(); });
+    }).join('') + '</div>' +
+    '<div class="ds-note">0-100: how promising the day looks for finding idling trucks (cold and hot beat mild; rain, snow, weekends and holidays are low). Fitted on your own filming days; it explains only ~13% of day-to-day variation, so treat it as a nudge.</div>';
 }
 
 /* ============================== MAP TAB ==============================
@@ -5810,7 +5733,6 @@ function fcMoneyCards(coming, egt){
 function renderDashboard(){
   const all = appData.merged;
   const now = Date.now();
-  renderTodayCard();
 
   // ---- money strip ----
   const received = all.reduce((s,r)=>s+receivedFor(r),0);
@@ -6184,6 +6106,16 @@ async function ctFetchAll(){
   const rows = [...byName.values()].filter(o => o.n >= 20);   // the long tail of tiny respondents isn't worth caching
   return { fetchedAt: Date.now(), years: CT_YEARS.slice(), rows, total };
 }
+async function ctLoadFile(){
+  try{
+    const r = await fetchWithTimeout('data/company_nyc.json?v=' + localDayKey(new Date()), 20000);
+    if(!r.ok) return null;
+    const j = await r.json();
+    if(!j || !Array.isArray(j.rows) || !j.rows.length || !j.total) return null;
+    return { fetchedAt: j.fetchedAt, years: j.years, total: j.total, fromFile: true,
+      rows: j.rows.map(x => ({ name:x[0], n:x[1], pen:x[2], paid:x[3], dism:x[4], dflt:x[5], third:x[6], second:x[7] })) };
+  }catch(e){ return null; }
+}
 async function ctEnsureLoaded(force){
   if(ctState.loading) return;
   if(!ctData){
@@ -6192,6 +6124,9 @@ async function ctEnsureLoaded(force){
     const snap = ctSnapshotData();
     ctData = (saved && (!snap || saved.fetchedAt >= snap.fetchedAt)) ? saved : snap;
     renderCompanyTiers();
+    // data/company_nyc.json is rebuilt weekly from NYC's bulk download (tools/company_nyc.js) — same numbers as the live query, one static request
+    const file = await ctLoadFile();
+    if(file && (!ctData || file.fetchedAt > (ctData.fetchedAt || 0))){ ctData = file; renderCompanyTiers(); }
   }
   const stale = !ctData || (Date.now() - (ctData.fetchedAt || 0) > CT_TTL_MS);
   if(!force && (!stale || ctState.tried)) return;

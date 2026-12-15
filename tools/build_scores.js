@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Builds company_scores.json (1-10 score + expected $ per filed complaint for EVERY company you've filed on).
-   Run after tools/lookup_companies.js:   node tools/build_scores.js
+   Normally run through tools/refresh_company_table.sh (bulk download → company_nyc.js → lookup_companies.js → this).
    What it does, in order:
      1. EV model: ridge regression, trained on NYC respondents with 30+ idling tickets (their real outcome =
         25% x paid penalties / tickets), on free signals only: industry (from the name), their other-ticket history
@@ -70,7 +70,9 @@ let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294
 /* ---- load ---- */
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 let src = html.match(/<script>([\s\S]*)<\/script>/)[1];
-const snap = JSON.parse(src.match(/let CT_SNAPSHOT = (\{[\s\S]*?\});\nfunction ctSnapshotData/)[1]);
+// NYC side of the table: data/company_nyc.json (tools/company_nyc.js, from the bulk OATH download); the copy built into index.html is only the fallback
+const nycFile = path.join(ROOT, 'data', 'company_nyc.json');
+const snap = fs.existsSync(nycFile) ? JSON.parse(fs.readFileSync(nycFile, 'utf8')) : JSON.parse(src.match(/let CT_SNAPSHOT = (\{[\s\S]*?\});\nfunction ctSnapshotData/)[1]);
 src = src.slice(0, src.indexOf('/* ============================== RENDER: HOME'));
 const sb = { localStorage:{getItem:()=>null,setItem(){},removeItem(){}}, location:{protocol:'https:'}, document:{getElementById:()=>({textContent:'',className:'',insertAdjacentElement(){}})}, console, structuredClone:o=>JSON.parse(JSON.stringify(o)), fetch(){}, AbortController:class{constructor(){this.signal=null}abort(){}}, setTimeout, clearTimeout };
 vm.createContext(sb); vm.runInContext(src, sb);
@@ -81,7 +83,7 @@ const canonMap = fs.existsSync(path.join(CACHE, 'canon.json')) ? JSON.parse(fs.r
 const root = k => canonMap[k] || k;
 const members = new Map(); for(const [k, r] of Object.entries(canonMap)){ (members.get(r) || members.set(r, []).get(r)).push(k); }
 const lookups = new Map();
-for(const line of fs.readFileSync(path.join(CACHE, 'lookups.jsonl'), 'utf8').split('\n')) if(line.trim()){ try{ const o = JSON.parse(line); lookups.set(o.key, o); }catch(e){} }
+for(const line of fs.readFileSync(path.join(ROOT, 'data', 'company_lookups.jsonl'), 'utf8').split('\n')) if(line.trim()){ try{ const o = JSON.parse(line); lookups.set(o.key, o); }catch(e){} }
 const sheet = gid => sb.parseCSV(fs.readFileSync(path.join(CACHE, 'sheet_' + gid + '.csv'), 'utf8'));
 const col = (rows, re) => Object.keys(rows[0] || {}).find(k => re.test(k));
 

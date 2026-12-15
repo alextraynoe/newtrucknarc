@@ -1,0 +1,33 @@
+name: company-table
+on:
+  schedule: [{cron: '41 8 * * 0'}]     # Sundays, ~3:41am New York
+  workflow_dispatch: {}
+permissions: {contents: write, pages: write}
+concurrency: {group: company-table}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Rebuild (bulk OATH download → NYC table → new-company lookups → scores)
+        run: sh tools/refresh_company_table.sh
+      - name: Sanity check
+        run: |
+          node -e "
+          const n=require('./data/company_nyc.json'), s=require('./company_scores.json');
+          if(n.total.n<200000||n.rows.length<800) throw new Error('company_nyc.json looks truncated: '+n.total.n+' tickets, '+n.rows.length+' rows');
+          if(Object.keys(s.companies).length<3000) throw new Error('company_scores.json looks truncated');
+          console.log('ok', n.total.n, 'tickets', Object.keys(s.companies).length, 'company keys');"
+      - name: Commit and rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name company-bot && git config user.email company-bot@users.noreply.github.com
+          git add data/company_nyc.json data/company_lookups.jsonl company_scores.json
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "company table $(date +%F)"
+          git pull --rebase && git push
+          gh api -X POST repos/${{ github.repository }}/pages/builds
