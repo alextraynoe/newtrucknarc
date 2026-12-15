@@ -511,7 +511,7 @@
       </h2>
       <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge: they are never in the groups-of-8 export; use <b>Self-Pursued Email</b> for those (it lists clickable summons-image links). Tick "requested" once you've asked for your share and the case drops off.</p>
       <div class="table-wrap"><table id="newmoney-table">
-        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th><th>Requested</th></tr></thead>
+        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Filmed</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th><th>Requested</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </div>
@@ -519,7 +519,7 @@
       <h2>Paid in Full — Amount Not Posted Yet <span class="tag" id="nm-pending-tag"></span></h2>
       <p class="desc">NYC shows these as paid in full, but the paid amount is still $0. It normally fills in within a day or so; each one moves up into New Money on its own once the amount posts.</p>
       <div class="table-wrap"><table id="nm-pending-table">
-        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Expected Payout</th><th>Hearing Date</th></tr></thead>
+        <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Filmed</th><th>Expected Payout</th><th>Hearing Date</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </div>
@@ -3299,9 +3299,9 @@ function currentPaymentLag(payModel){
 function computePendingForecasts(){
   const pendM = getNewMoneyPendingRows(), pendSP = spNewMoneyPendingViews();
   document.getElementById('nm-pending-tag').textContent = (pendM.length + pendSP.length) ? (pendM.length + pendSP.length) + ' waiting' : 'none';
-  document.querySelector('#nm-pending-table tbody').innerHTML = pendM.map(r => `<tr><td>${datasetBadge(r.dataset)}</td><td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.payout)}</td><td>${esc(r.hearingDate) || '—'}</td></tr>`).join('') +
-    pendSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td><td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>—</td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') ||
-    '<tr><td colspan="6" class="empty">Nothing waiting on a posted amount.</td></tr>';
+  document.querySelector('#nm-pending-table tbody').innerHTML = pendM.map(r => `<tr><td>${datasetBadge(r.dataset)}</td><td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${filmedDay(r)}</td><td>${money(r.payout)}</td><td>${esc(r.hearingDate) || '—'}</td></tr>`).join('') +
+    pendSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td><td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${filmedForComplaint(v.c.complaint, cIdx)}</td><td>—</td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') ||
+    '<tr><td colspan="7" class="empty">Nothing waiting on a posted amount.</td></tr>';
 
   const payLag = getLagModels().payment;
   // Anchor the "not yet overdue" baseline to the CURRENT (live, climbing) lag rather than the
@@ -3869,6 +3869,12 @@ function getNewMoneyRows(){
 function getNewMoneyPendingRows(){
   return appData.merged.filter(r => !r._inPaidLog && !r._inReqLog && !r._selfPursue && isPaidInFull(r) && !(r.paidAmount > 0));
 }
+// The day the video was shot (incident time, not submission). Self-pursued cases find their master row by complaint #.
+function filmedDay(rec){
+  const d = rec && incidentDateOf(rec); return d ? d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric', year: 'numeric' }) : '—';
+}
+function filmedForComplaint(c, byComplaint){ return c ? filmedDay(byComplaint.get(c)) : '—'; }
+function complaintIndex(){ const m = new Map(); for(const r of appData.merged) if(r.complaintNumber) m.set(r.complaintNumber, r); return m; }
 function spNewMoneyPendingViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested && !(spPenaltyCollected(v.o) > 0)); }
 // Self-pursued cases OATH shows paid whose share you haven't asked for yet.
 function spNewMoneyViews(){ return spViews().filter(v => v.paid && v.c.summons && !v.requested && spPenaltyCollected(v.o) > 0); }
@@ -3896,15 +3902,15 @@ function renderSPExportModal(){
   }));
 }
 function renderNewMoney(){
-  const nm = newMoneyAll(), newMoney = nm.rows, nmSP = nm.sp;
+  const nm = newMoneyAll(), newMoney = nm.rows, nmSP = nm.sp, cIdx = complaintIndex();
   const tbody1 = document.querySelector('#newmoney-table tbody');
   tbody1.innerHTML = newMoney.map(r => `
     <tr${r._pifRestoredFrom ? ` title="${esc('A source currently reports "' + r._pifRestoredFrom + '" — kept as Paid in Full because this ticket was confirmed paid earlier.')}"` : ''}><td>${datasetBadge(r.dataset)}</td>
-    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${money(r.paidAmount)}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td><td></td></tr>`
+    <td>${summonsLink(r.summons)}</td><td>${complaintCell(r)}</td><td>${esc(r.company)}</td><td>${filmedDay(r)}</td><td>${money(r.paidAmount)}</td><td>${money(r.payout)}${r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : ''}</td><td>${esc(r.hearingDate)||'—'}</td><td></td></tr>`
   ).join('') + nmSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td>
-    <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${money(spPenaltyCollected(v.o))}</td>
+    <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${filmedForComplaint(v.c.complaint, cIdx)}</td><td>${money(spPenaltyCollected(v.o))}</td>
     <td>${money(v.share)} <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td>
-    <td><label class="check-row"><input type="checkbox" data-nm-share="${esc(v.c.summons)}"> requested</label></td></tr>`).join('') || `<tr><td colspan="8" class="empty">Nothing new right now.</td></tr>`;
+    <td><label class="check-row"><input type="checkbox" data-nm-share="${esc(v.c.summons)}"> requested</label></td></tr>`).join('') || `<tr><td colspan="9" class="empty">Nothing new right now.</td></tr>`;
 
   document.getElementById('btn-export-sp').disabled = !spExportData(spNewMoneyViews(), spMe(), fmtDateMDY(new Date())).count;
 
