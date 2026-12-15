@@ -505,11 +505,10 @@
       <h2>New Money
         <span style="display:flex; gap:8px; align-items:center;">
           <button class="btn orange" id="btn-export-email">📧 Export for Email (Groups of 8)</button>
-          <button class="btn orange" id="btn-export-sp">📧 Self-Pursued Email (50%)</button>
           <span class="tag">Paid by NYC, not yet requested/collected</span>
         </span>
       </h2>
-      <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge: they are never in the groups-of-8 export; use <b>Self-Pursued Email</b> for those (it lists clickable summons-image links). Once a case is in your Requested log it drops off, like everything else.</p>
+      <p class="desc">NYC's records show these as paid in full, but there's no matching entry in your Paid/Requested log yet — money sitting there unclaimed. <b>Self-Pursued</b> cases (you get 50%) are in the same list, marked with a badge. In <b>Export for Email</b> they are their own dataset, after MBT: groups of 8 with the 50% wording, clickable summons-image links and the spreadsheet lines, never mixed into the 25% emails. Once a case is in your Requested log it drops off, like everything else.</p>
       <div class="table-wrap"><table id="newmoney-table">
         <thead><tr><th>Dataset</th><th>Summons #</th><th>Complaint #</th><th>Company</th><th>Filmed</th><th>Paid Amt</th><th>My Payout</th><th>Hearing Date</th></tr></thead>
         <tbody></tbody>
@@ -3879,23 +3878,6 @@ function newMoneyAll(){
   return { rows, sp, count: rows.length + sp.length, value: rows.reduce((s, r) => s + r.payout, 0) + sp.reduce((s, v) => s + v.share, 0) };
 }
 
-function renderSPExportModal(){
-  const exp = spExportData(spViews().filter(v => v.paid && v.c.summons), spMe(), fmtDateMDY(new Date()));
-  document.getElementById('export-desc').innerHTML = 'Self-pursued cases NYC shows as <b>paid</b> that you haven\'t marked "share requested". You receive <b>50%</b> of the penalty on these.';
-  const body = document.getElementById('export-body');
-  if(!exp.count){ body.innerHTML = '<div class="empty">No paid self-pursued case is waiting for a share request.</div>'; return; }
-  body.innerHTML = `<div class="export-group"><b>Self-Pursued — ${exp.count} summons${exp.count === 1 ? '' : 'es'} · ${esc(money(exp.total))} yours</b>
-    ${copyBlockHTML('To', exp.to, 'sp-exp-to')}
-    ${copyBlockHTML('Email Subject', exp.subject, 'sp-exp-subj')}
-    ${copyBlockHTML('Email Body', exp.body, 'sp-exp-body')}
-    ${copyBlockHTML('Summons images to attach (open each link, save the PDF)', exp.images, 'sp-exp-img')}
-    <div class="table-wrap"><table><thead><tr><th>Summons #</th><th>Image</th></tr></thead><tbody>${exp.rows.map(v => `<tr><td>${summonsLink(v.c.summons)}</td><td><a href="${esc(spImageUrl(v.c.summons))}" target="_blank" rel="noopener">Open summons image</a></td></tr>`).join('')}</tbody></table></div>
-  </div>`;
-  body.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => {
-    const ta = document.getElementById(btn.dataset.copy); ta.select(); document.execCommand('copy');
-    const orig = btn.textContent; btn.textContent = '✅ Copied!'; setTimeout(() => { btn.textContent = orig; }, 2000);
-  }));
-}
 function renderNewMoney(){
   const nm = newMoneyAll(), newMoney = nm.rows, nmSP = nm.sp, cIdx = complaintIndex();
   const tbody1 = document.querySelector('#newmoney-table tbody');
@@ -3905,8 +3887,6 @@ function renderNewMoney(){
   ).join('') + nmSP.map(v => `<tr><td><span class="badge dataset-at" title="Self-pursued: you get 50% of the penalty">Self-Pursue</span></td>
     <td>${summonsLink(v.c.summons)}</td><td>${esc(v.c.complaint) || '—'}</td><td>${esc(v.c.company) || '—'}</td><td>${filmedForComplaint(v.c.complaint, cIdx)}</td><td>${money(spPenaltyCollected(v.o))}</td>
     <td>${money(v.share)} <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span></td><td>${v.hearing ? esc(spFmtDay(v.hearing)) : '—'}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Nothing new right now.</td></tr>`;
-
-  document.getElementById('btn-export-sp').disabled = !spExportData(spNewMoneyViews(), spMe(), fmtDateMDY(new Date())).count;
 
   const pendM = getNewMoneyPendingRows(), pendSP = spNewMoneyPendingViews();
   document.getElementById('nm-pending-tag').textContent = (pendM.length + pendSP.length) ? (pendM.length + pendSP.length) + ' waiting' : 'none';
@@ -4250,6 +4230,9 @@ function buildExportGroups(){
       groups.push({ dsKey, label, displayLabel, rows: list.slice(i, i+8) });
     }
   }
+  // Self-pursued cases are one more dataset (after MBT): same groups of 8, but the 50% template and their own images.
+  const spv = spNewMoneyViews();
+  for(let i = 0; i < spv.length; i += 8) groups.push({ dsKey: 'sp', label: 'Self-Pursued', displayLabel: 'Self-Pursued (50%)', rows: spv.slice(i, i + 8).map(v => ({ summons: v.c.summons, _spView: v })) });
   groups.forEach((g, idx) => g.number = idx + 1);
   return groups;
 }
@@ -4266,13 +4249,26 @@ function renderExportModal(){
   const d = document.getElementById('export-desc'); if(d && d.dataset.orig) d.innerHTML = d.dataset.orig;
   const body = document.getElementById('export-body');
   if(!groups.length){
-    body.innerHTML = `<div class="empty">No summonses currently match: hearing status exactly "Paid in Full" with no Requested/Paid entry.</div>`;
+    body.innerHTML = `<div class="empty">Nothing to export: no summons is paid in full (with a posted amount) without a Requested/Paid entry.</div>`;
     return;
   }
   const multi = groups.length > 1;
   const today = new Date();
   const dateStr = fmtDateMDY(today);
   body.innerHTML = groups.map(g => {
+    if(g.dsKey === 'sp'){
+      const ex = spExportData(g.rows.map(r => r._spView), spMe(), dateStr), suffixSP = multi ? ' #' + g.number : '';
+      const sheetSP = g.rows.map(r => `${r.summons}\t${dateStr}${multi ? ' - #' + g.number : ''}`).join('\n');
+      return `<div class="export-group">
+      <b>Group ${g.number} — ${esc(g.displayLabel)} <span class="tag" style="font-weight:600; font-size:.7em; background:var(--panel2); padding:2px 8px; border-radius:12px; color:var(--dim);">${g.rows.length} summons${g.rows.length===1?'':'es'} · ${esc(money(ex.total))} yours</span></b>
+      ${copyBlockHTML('To', ex.to, `exp-to-${g.number}`)}
+      ${copyBlockHTML('Email Subject', ex.subject + suffixSP, `exp-subj-${g.number}`)}
+      ${copyBlockHTML('Email Body', ex.body, `exp-body-${g.number}`)}
+      <div class="copy-block"><div class="cb-head"><span>Summons images to attach (click to open, save the PDF)</span></div>
+        <div class="table-wrap"><table><tbody>${g.rows.map(r => `<tr><td>${summonsLink(r.summons)}</td><td><a href="${esc(spImageUrl(r.summons))}" target="_blank" rel="noopener">📄 View image of the summons ↗</a></td></tr>`).join('')}</tbody></table></div></div>
+      ${copyBlockHTML('Spreadsheet Data (paste into Google Sheets)', sheetSP, `exp-sheet-${g.number}`)}
+    </div>`;
+    }
     const vendor = CFG.vendors[g.dsKey] || {code:'', name:'', address:''};
     const summonsList = g.rows.map(r => r.summons).join('\n');
     const subject = `Complaint Payment ${dateStr}${multi ? ' #' + g.number : ''}`;
@@ -6482,7 +6478,6 @@ function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', ()=>closeModal(el.dataset.close)));
 document.getElementById('btn-rules').addEventListener('click', ()=>openModal('rules-overlay'));
 document.getElementById('btn-export-email').addEventListener('click', ()=>{ renderExportModal(); openModal('export-overlay'); });
-document.getElementById('btn-export-sp').addEventListener('click', ()=>{ const d = document.getElementById('export-desc'); if(d && !d.dataset.orig) d.dataset.orig = d.innerHTML; renderSPExportModal(); openModal('export-overlay'); });
 document.getElementById('btn-settings').addEventListener('click', ()=>{
   document.getElementById('cfg-pubid').value = CFG.pubId;
   document.getElementById('cfg-gid-atnyc').value = CFG.gids.atnyc;
