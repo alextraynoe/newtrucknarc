@@ -3559,19 +3559,19 @@ function spPayoutEmail(views, me){
 }
 /* The email to the OATH clerk for ONE hearing day: who you are, the summonses (each with its ticket link, summons image, the nycidling evidence page and
    the prior summonses), and a request for the remote-hearing access details. Pure so the tests cover it. `links` = complaint # -> nycidling link. */
-function spClerkEmail(views, me, hearing, links){
-  links = links || {};
+function spClerkEmail(views, me, hearing, askEvidence){
   const list = views.filter(v => v.c.summons), one = list.length === 1;
   const day = hearing ? hearing.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
-  const items = list.map(v => ({ summons: v.c.summons, url: v.c.directLink || links[v.c.complaint] || spTicketFinderUrl(v.c.summons) }));
+  const items = list.map(v => ({ summons: v.c.summons, url: spTicketFinderUrl(v.c.summons) }));
   const intro = 'I am the citizen complainant for the following summons' + (one ? '' : 'es') + ', scheduled for hearing on ' + day + ', and I wish to appear at the hearing:';
+  const ask = askEvidence ? 'Could you also let me know how I should submit my evidence (videos and photos) for the hearing?' : '';
   const sign = ['Thank you,', me.name].concat(me.phone ? [me.phone] : []);
   const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   return {
     to: SP_CLERK_EMAIL,
     subject: 'Citizen complainant appearance, hearing ' + day,
-    body: 'Hello,\n\n' + intro + '\n\n' + items.map(x => x.summons + ' - ' + x.url).join('\n') + '\n\n' + sign.join('\n'),
-    html: '<p>Hello,</p><p>' + e(intro) + '</p><p>' + items.map(x => '<a href="' + e(x.url) + '">' + e(x.summons) + '</a>').join('<br>') + '</p><p>' + sign.map(e).join('<br>') + '</p>'
+    body: 'Hello,\n\n' + intro + '\n\n' + items.map(x => x.summons + ' - ' + x.url).join('\n') + '\n\n' + (ask ? ask + '\n\n' : '') + sign.join('\n'),
+    html: '<p>Hello,</p><p>' + e(intro) + '</p><p>' + items.map(x => '<a href="' + e(x.url) + '">' + e(x.summons) + '</a>').join('<br>') + '</p>' + (ask ? '<p>' + e(ask) + '</p>' : '') + '<p>' + sign.map(e).join('<br>') + '</p>'
   };
 }
 // The PDF image of the summons itself (the ticket finder's own "View Image of Summons/Notice" button opens exactly this).
@@ -3951,6 +3951,11 @@ function spViews(){
   return spBuildViews(spParseSheet(sp.sheet || []), sp.oath || {}, spLoadJSON(LS_SP_SHARE, {}), new Date());
 }
 // Complaint # -> Direct Link, from the master sheets, only built when a case needs it.
+// The evidence question goes only in the email for the first hearing day.
+function spIsFirstHearing(all, hearing){
+  const t = all.filter(v => v.c.summons && v.hearing).map(v => +v.hearing);
+  return !!hearing && t.length > 0 && +hearing === Math.min(...t);
+}
 function spComplaintLinks(views){
   if(!views.some(v => v.c.complaint && !v.c.directLink)) return {};
   const m = {};
@@ -4157,7 +4162,7 @@ function renderSelfPursue(){
   }
   const hasPriorData = views.some(v => spPriorLinks(v.c).length || v.c.priorNote);
   const prepViews = dayViews.filter(v => !v.decided && v.c.summons);
-  const prepMail = prepViews.length ? spClerkEmail(prepViews, me, prepViews[0].hearing, cLinks) : null;
+  const prepMail = prepViews.length ? spClerkEmail(prepViews, me, prepViews[0].hearing, spIsFirstHearing(views, prepViews[0].hearing)) : null;
   const prepHTML = prepMail ? `<div class="sp-day-card sp-prep" style="border-color:var(--orange2)"><h3>✉ Email to the OATH clerk — ${prepViews.length} case${prepViews.length === 1 ? '' : 's'}</h3>
       <div><span class="sp-k">To</span><a href="mailto:${esc(prepMail.to)}">${esc(prepMail.to)}</a></div><div><span class="sp-k">Subject</span>${esc(prepMail.subject)}</div>
       <div class="sp-mail" style="white-space:normal">${prepMail.html}</div>${me.phone ? '' : '<div class="sp-hint">Add your phone number in Settings to include it in this email.</div>'}
@@ -4199,7 +4204,7 @@ function spWire(){
       if(kind === 'payout'){ const v = views.find(x => x.c.summons === arg); if(v) spCopy(spEmailText(spPayoutEmail([v], spMe())), cp); }
       else if(kind === 'payoutall'){ const list = views.filter(v => v.paid && !v.requested); if(list.length) spCopy(spEmailText(spPayoutEmail(list, spMe())), cp); }
       else if(kind === 'clerk') spCopy(views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons).map(v => v.c.summons).join('\n'), cp);
-      else if(kind === 'clerkmail'){ const dv = views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons); if(dv.length) { const m = spClerkEmail(dv, spMe(), dv[0].hearing, spComplaintLinks(dv)); spCopy(spEmailText(m), cp, '<p>To: ' + m.to + '<br>Subject: ' + esc(m.subject) + '</p>' + m.html); } }
+      else if(kind === 'clerkmail'){ const dv = views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons); if(dv.length) { const m = spClerkEmail(dv, spMe(), dv[0].hearing, spIsFirstHearing(views, dv[0].hearing)); spCopy(spEmailText(m), cp, '<p>To: ' + m.to + '<br>Subject: ' + esc(m.subject) + '</p>' + m.html); } }
       return;
     }
     if(e.target.closest('#sp-mark-seen')){ spMarkSeen(); renderSelfPursue(); }
