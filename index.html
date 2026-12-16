@@ -882,6 +882,10 @@
       <input type="text" id="cfg-portal-proxy" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
     <div class="field">
+      <label>Phone number <span style="font-weight:400; opacity:.7;">(added to the OATH clerk email; saved only in this browser)</span></label>
+      <input type="tel" id="cfg-phone" autocomplete="off">
+    </div>
+    <div class="field">
       <label>Draft token <span style="font-weight:400; opacity:.7;">(for the Export → "Create the Gmail drafts" button; the same string as DRAFT_TOKEN in the script's properties — see portal-proxy.gs)</span></label>
       <input type="password" id="cfg-draft-token" placeholder="long random string" autocomplete="off">
     </div>
@@ -1018,7 +1022,8 @@ function loadConfig(){
       mapMid: saved.mapMid || DEFAULTS.mapMid,
       enrich: saved.enrich || DEFAULTS.enrich,
       portalProxy: saved.portalProxy === 'off' ? '' : (saved.portalProxy || DEFAULTS.portalProxy),
-      draftToken: saved.draftToken || ''
+      draftToken: saved.draftToken || '',
+      phone: saved.phone || ''
     };
   }catch(e){ return JSON.parse(JSON.stringify(DEFAULTS)); }
 }
@@ -3556,25 +3561,17 @@ function spPayoutEmail(views, me){
    the prior summonses), and a request for the remote-hearing access details. Pure so the tests cover it. `links` = complaint # -> nycidling link. */
 function spClerkEmail(views, me, hearing, links){
   links = links || {};
-  const list = views.filter(v => v.c.summons), n = list.length, one = n === 1;
+  const list = views.filter(v => v.c.summons), one = list.length === 1;
   const day = hearing ? hearing.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
-  const short = hearing ? (hearing.getMonth() + 1) + '/' + hearing.getDate() + '/' + hearing.getFullYear() : '';
-  const lines = list.map((v, i) => {
-    const c = v.c, plate = spPlateOf(c), win = spIdlingWindow(c.description), ev = c.directLink || links[c.complaint] || '';
-    const out = [(i + 1) + '. Summons ' + c.summons + (c.company ? ' — ' + c.company : '') + (plate ? ' — plate ' + plate : '') + (win ? ' — idling ' + win : '')];
-    out.push('   Summons: ' + spTicketFinderUrl(c.summons));
-    out.push('   Summons image: ' + spImageUrl(c.summons));
-    if(ev) out.push('   Evidence (nycidling' + (c.complaint ? ', complaint ' + c.complaint : '') + '): ' + ev);
-    spPriorLinks(c).forEach((p, k) => out.push('   Prior ' + (k + 1) + ': ' + p.text + (p.summons ? ' — ' + spTicketFinderUrl(p.summons) : '')));
-    if(c.priorNote) out.push('   Note: ' + c.priorNote);
-    return out.join('\n');
-  });
+  const items = list.map(v => ({ summons: v.c.summons, url: v.c.directLink || links[v.c.complaint] || spTicketFinderUrl(v.c.summons) }));
+  const intro = 'I am the citizen complainant for the following summons' + (one ? '' : 'es') + ', scheduled for hearing on ' + day + ', and I wish to appear at the hearing:';
+  const sign = ['Thank you,', me.name].concat(me.phone ? [me.phone] : []);
+  const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   return {
     to: SP_CLERK_EMAIL,
-    subject: 'Remote hearing ' + short + ' — citizen petitioner ' + me.name + ' — ' + n + ' summons' + (one ? '' : 'es'),
-    body: 'Hello,\n\nI am the citizen petitioner under the Citizens Air Complaint Program (NYC Admin. Code § 24-182) and I will be appearing remotely at the hearing on ' + day +
-      ' for ' + (one ? 'the summons' : 'the ' + n + ' summonses') + ' below. The summons, summons image and evidence links for ' + (one ? 'it are' : 'each are') + ' included.\n\n' +
-      lines.join('\n\n') + '\n\nPlease send me the remote hearing access information for that day, and let me know if you need anything else from me before then.\n\nThank you,\n' + me.name + '\n' + me.address
+    subject: 'Citizen complainant appearance, hearing ' + day,
+    body: 'Hello,\n\n' + intro + '\n\n' + items.map(x => x.summons + ' - ' + x.url).join('\n') + '\n\n' + sign.join('\n'),
+    html: '<p>Hello,</p><p>' + e(intro) + '</p><p>' + items.map(x => '<a href="' + e(x.url) + '">' + e(x.summons) + '</a>').join('<br>') + '</p><p>' + sign.map(e).join('<br>') + '</p>'
   };
 }
 // The PDF image of the summons itself (the ticket finder's own "View Image of Summons/Notice" button opens exactly this).
@@ -3947,7 +3944,7 @@ function spLoadJSON(key, fallback){ try{ return JSON.parse(localStorage.getItem(
 function spSaveJSON(key, v){ try{ localStorage.setItem(key, JSON.stringify(v)); }catch(e){} }
 function spMe(){
   const v = (CFG.vendors && CFG.vendors.atnyc) || {};
-  return { code: v.code || '', name: v.name || 'Alexander Traynor', address: v.address || '374 Monaco Ln, Glastonbury, CT 06033' };
+  return { phone: CFG.phone || '', code: v.code || '', name: v.name || 'Alexander Traynor', address: v.address || '374 Monaco Ln, Glastonbury, CT 06033' };
 }
 function spViews(){
   const sp = appData.sp || {};
@@ -3969,14 +3966,17 @@ function spCopyFallback(text, done){
   try{ document.execCommand('copy'); done(); }catch(e){ alert('Copy failed — select and copy manually:\n\n' + text); }
   ta.remove();
 }
-function spCopy(text, btn){
+function spCopy(text, btn, html){
   const done = () => {
     if(!btn) return;
     const old = btn.dataset.label || btn.textContent; btn.dataset.label = old;
     btn.textContent = '✅ Copied'; setTimeout(() => { btn.textContent = old; }, 1800);
   };
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => spCopyFallback(text, done));
-  else spCopyFallback(text, done);
+  const plain = () => { if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => spCopyFallback(text, done)); else spCopyFallback(text, done); };
+  // With `html`, both flavors go on the clipboard so links stay clickable when pasted into Gmail.
+  if(html && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem){
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], {type:'text/plain'}), 'text/html': new Blob([html], {type:'text/html'}) })]).then(done, plain);
+  } else plain();
 }
 function spEmailText(m){ return 'To: ' + m.to + '\nSubject: ' + m.subject + '\n\n' + m.body; }
 // "Changed since last visit" compares against the snapshot saved when you last LOOKED at this tab
@@ -4160,7 +4160,7 @@ function renderSelfPursue(){
   const prepMail = prepViews.length ? spClerkEmail(prepViews, me, prepViews[0].hearing, cLinks) : null;
   const prepHTML = prepMail ? `<div class="sp-day-card sp-prep" style="border-color:var(--orange2)"><h3>✉ Email to the OATH clerk — ${prepViews.length} case${prepViews.length === 1 ? '' : 's'}</h3>
       <div><span class="sp-k">To</span><a href="mailto:${esc(prepMail.to)}">${esc(prepMail.to)}</a></div><div><span class="sp-k">Subject</span>${esc(prepMail.subject)}</div>
-      <pre class="sp-mail">${esc(prepMail.body)}</pre>
+      <div class="sp-mail" style="white-space:normal">${prepMail.html}</div>${me.phone ? '' : '<div class="sp-hint">Add your phone number in Settings to include it in this email.</div>'}
       <button class="btn orange" data-sp-copy="clerkmail|${esc(spUI.day)}">📋 Copy the email</button>
       <a class="btn ghost" href="mailto:${esc(prepMail.to)}?subject=${encodeURIComponent(prepMail.subject)}&body=${encodeURIComponent(prepMail.body)}">Open in mail</a></div>` : '';
   document.getElementById('sp-day').innerHTML = !dayViews.length ? '<div class="empty">Pick a hearing date above.</div>' : prepHTML +
@@ -4199,7 +4199,7 @@ function spWire(){
       if(kind === 'payout'){ const v = views.find(x => x.c.summons === arg); if(v) spCopy(spEmailText(spPayoutEmail([v], spMe())), cp); }
       else if(kind === 'payoutall'){ const list = views.filter(v => v.paid && !v.requested); if(list.length) spCopy(spEmailText(spPayoutEmail(list, spMe())), cp); }
       else if(kind === 'clerk') spCopy(views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons).map(v => v.c.summons).join('\n'), cp);
-      else if(kind === 'clerkmail'){ const dv = views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons); if(dv.length) spCopy(spEmailText(spClerkEmail(dv, spMe(), dv[0].hearing, spComplaintLinks(dv))), cp); }
+      else if(kind === 'clerkmail'){ const dv = views.filter(v => v.hearingKey === arg && !v.decided && v.c.summons); if(dv.length) { const m = spClerkEmail(dv, spMe(), dv[0].hearing, spComplaintLinks(dv)); spCopy(spEmailText(m), cp, '<p>To: ' + m.to + '<br>Subject: ' + esc(m.subject) + '</p>' + m.html); } }
       return;
     }
     if(e.target.closest('#sp-mark-seen')){ spMarkSeen(); renderSelfPursue(); }
@@ -6542,6 +6542,7 @@ document.getElementById('btn-settings').addEventListener('click', ()=>{
   document.getElementById('cfg-enrich').value = CFG.enrich;
   document.getElementById('cfg-portal-proxy').value = CFG.portalProxy || 'off';
   document.getElementById('cfg-draft-token').value = CFG.draftToken || '';
+  document.getElementById('cfg-phone').value = CFG.phone || '';
   openModal('settings-overlay');
 });
 document.getElementById('btn-save-settings').addEventListener('click', () => {
@@ -6568,10 +6569,11 @@ document.getElementById('btn-save-settings').addEventListener('click', () => {
     mapMid: document.getElementById('cfg-map-mid').value.trim() || DEFAULTS.mapMid,
     enrich: document.getElementById('cfg-enrich').value,
     portalProxy: document.getElementById('cfg-portal-proxy').value.trim() || DEFAULTS.portalProxy,
-    draftToken: document.getElementById('cfg-draft-token').value.trim()
+    draftToken: document.getElementById('cfg-draft-token').value.trim(),
+    phone: document.getElementById('cfg-phone').value.trim()
   };
   saveConfig(CFG);
-  CFG.portalProxy = loadConfig().portalProxy; CFG.draftToken = loadConfig().draftToken; // "off" is stored as typed but means no proxy at runtime
+  CFG.portalProxy = loadConfig().portalProxy; CFG.draftToken = loadConfig().draftToken; CFG.phone = loadConfig().phone; // "off" is stored as typed but means no proxy at runtime
   closeModal('settings-overlay');
   renderMapEmbed();
   loadAllData(false);
