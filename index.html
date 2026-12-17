@@ -287,6 +287,20 @@
   .ts-badge.dk b{color:#141414; text-shadow:0 0 2px rgba(255,255,255,.9);}
   .cal-cell .cnt .tq-chip{font-size:11px; font-weight:700; vertical-align:middle;}
   .cal-cell .ts-badge{display:block; width:100%; max-width:118px; margin:4px auto 0;}
+  .ts-mini{display:block; position:relative; width:100%; max-width:66px; margin:4px auto 0; container-type:inline-size;}
+  .ts-mini img{display:block; width:100%; aspect-ratio:1;}
+  .ts-mini b{position:absolute; left:50%; top:var(--cy); transform:translate(-50%,-50%); color:#fff; font:800 33cqw/1 "Avenir Next Condensed","Avenir Next",system-ui,sans-serif; font-variant-numeric:tabular-nums;}
+  .ds-badge{display:inline-block; position:relative; width:46px; flex:none; container-type:inline-size; vertical-align:middle;}
+  .ds-badge img{display:block; width:100%; aspect-ratio:1;}
+  .ds-badge b{position:absolute; left:50%; top:var(--cy); transform:translate(-50%,-50%); color:#fff; font:800 28cqw/1 "Avenir Next Condensed","Avenir Next",system-ui,sans-serif; font-variant-numeric:tabular-nums;}
+  .cal-cell .dsc .ds-badge{display:block; width:100%; max-width:58px; margin:2px auto 0;}
+  .ds-day .ds-badge{display:block; width:58px; margin:2px auto;}
+  .stat-card .ds-badge{display:block; width:112px; margin:0 auto;}
+  .hb-ts .ts-slot{flex-direction:row !important; width:auto !important;}
+  @media(max-width:640px){ .ds-day .ds-badge{width:48px;} .day-row .day-badges{margin-left:auto;} .day-row .day-badges .ts-badge{margin-left:0;} }
+  .day-badges{display:inline-flex; align-items:center; gap:6px; flex:none;}
+  .ds-badge i{position:absolute; left:50%; top:var(--cy); aspect-ratio:1; border-radius:50%; transform:translate(-50%,-50%);}
+  .ds-badge b{color:var(--fg) !important;}
   .ts-mood{width:84px; height:84px; object-fit:contain; display:block; margin:0 auto;}
   .stat-card.ts-card{display:flex; flex-direction:column; align-items:center; gap:4px; justify-content:center;}
   .stat-card.ts-card .ts-badge{width:100%; max-width:200px;}
@@ -4839,8 +4853,8 @@ function renderCalendar(){
       : (st && st.overtime ? `<div class="sub2 hrs">${st.overtime} overtime truck${st.overtime===1?'':'s'}</div>` : '');
     return `<div class="cal-cell${sel}${spill?' spill':''}" data-date="${key}" ${st ? `data-day="${key}"` : ''} ${tint}>
       <span class="wx-icon"></span>
-      <div class="d">${dateObj.getDate()}<span class="wx"></span><span class="dsc">${dsChipHTML(dayScoreFor(key))}</span></div>
-      ${st ? `<div class="cnt">${st.count}${st.quality != null ? ' ' + tqDayChip(st.quality, st.count) : ''}</div>${hoursLine}${rate!=null?`<div class="sub2 rate">$${rate}/hr</div>`:''}<div class="sub2">est ${moneyShort(st.est)}</div><div class="sub2">rec'd ${moneyShort(st.received)}</div>${tsBadgeHTML(st.score)}` : ''}
+      <div class="d">${dateObj.getDate()}<span class="wx"></span><span class="dsc">${dsBadgeHTML(key, dayScoreFor(key))}</span></div>
+      ${st ? `<div class="cnt">${st.count}${st.quality != null ? ' ' + tqDayChip(st.quality, st.count) : ''}</div>${hoursLine}${rate!=null?`<div class="sub2 rate">$${rate}/hr</div>`:''}<div class="sub2">est ${moneyShort(st.est)}</div><div class="sub2">rec'd ${moneyShort(st.received)}</div>${tsMiniHTML(st.score)}` : ''}
     </div>`;
   };
 
@@ -4886,7 +4900,7 @@ function renderCalendar(){
       if(icon) icon.textContent = weatherIcon(days[dk]);
       if(DS.model && days[dk].w){
         const r = dsScoreDay(DS.model, days[dk].w), dsc = grid.querySelector(`[data-date="${dk}"] .dsc`);
-        if(r && dsc){ const v = dayScoreFor(dk) != null ? dayScoreFor(dk) : r.score; dsc.innerHTML = dsChipHTML(v, 'Day Score ' + v + ' — ' + r.notes.join(' · ')); }
+        if(r && dsc){ const v = dayScoreFor(dk) != null ? dayScoreFor(dk) : r.score; dsNoteWeather(days[dk].w); dsc.innerHTML = dsBadgeHTML(dk, v, 'Day Score ' + v + ' — ' + r.notes.join(' · ')); }
       }
     }
   });
@@ -4921,7 +4935,7 @@ function renderCalendar(){
         <div class="stat-card"><div class="label">Hours</div><div class="value blue">${s.hours.toFixed(1)}</div><div class="sub">main shift only</div></div>
         ${s.overtime ? `<div class="stat-card"><div class="label">Overtime Trucks</div><div class="value orange">${s.overtime}</div><div class="sub">before 5am/after 6pm or weekend</div></div>` : ''}
         <div class="stat-card"><div class="label">Estimated Total</div><div class="value orange">${money(s.est)}</div></div>
-        ${dayScoreFor(calSelectedDay) != null ? `<div class="stat-card"><div class="label">Day Score</div><div class="value">${dayScoreFor(calSelectedDay)}</div><div class="sub">how promising the day was${s.score != null ? '. TruckScore is graded against this' : ''}</div></div>` : ''}
+        ${dayScoreFor(calSelectedDay) != null ? `<div class="stat-card"><div class="label">Day Score</div>${dsKind(calSelectedDay, dayScoreFor(calSelectedDay)) ? dsBadgeHTML(calSelectedDay, dayScoreFor(calSelectedDay)) : `<div class="value">${dayScoreFor(calSelectedDay)}</div>`}<div class="sub">how promising the day was${s.score != null ? '. TruckScore is graded against this' : ''}</div></div>` : ''}
         ${s.score != null ? `<div class="stat-card ts-card">${tsMoodHTML(s.score)}${tsBadgeHTML(s.score)}</div>` : ''}
         ${s.quality != null ? `<div class="stat-card"><div class="label">Truck Quality</div><div class="value">${tqDayChip(s.quality, s.count)}</div><div class="sub">${(1 + s.quality / s.count).toFixed(2)} per truck · 1.00 is average</div></div>` : ''}
         <div class="stat-card"><div class="label">Received</div><div class="value success">${money(s.received)}</div><div class="sub">${s.est>0 ? (s.received/s.est*100).toFixed(0)+'% collected' : '—'}</div></div>
@@ -5153,7 +5167,7 @@ function renderStats(){
     .sort((a,b)=>(anyTS ? tsOf[b]-tsOf[a] : 0) || byDay[b].n-byDay[a].n).slice(0,10);
   const tdMax = Math.max(0, ...topDays.map(k=>byDay[k].n));
   document.getElementById('stats-topdays').innerHTML =
-    topDays.map(k => `<div class="hb-ts">${hbar(fmtDayKey(k), byDay[k].n, tdMax, `${byDay[k].n} · est ${moneyShort(byDay[k].est)}`, 'var(--blue)')}<span class="ts-slot">${tsBadgeHTML(dayTruckScore(k, dayEntries[k]))}${dsChipHTML(dayScoreFor(k))}</span></div>`).join('') || '<div class="empty">No data.</div>';
+    topDays.map(k => `<div class="hb-ts">${hbar(fmtDayKey(k), byDay[k].n, tdMax, `${byDay[k].n} · est ${moneyShort(byDay[k].est)}`, 'var(--blue)')}<span class="ts-slot">${dsBadgeHTML(k, dayScoreFor(k))}${tsBadgeHTML(dayTruckScore(k, dayEntries[k]))}</span></div>`).join('') || '<div class="empty">No data.</div>';
   const topWeeks = Object.keys(byWeek).sort((a,b)=>byWeek[b].n-byWeek[a].n).slice(0,10);
   const twMax = Math.max(0, ...topWeeks.map(k=>byWeek[k].n));
   document.getElementById('stats-topweeks').innerHTML =
@@ -5616,6 +5630,32 @@ function dayScoreFor(key){
   const f = DS.days.find(d => d.weather.date === key);
   return f ? f.score : null;
 }
+/* Day Score badge center: the score color itself, red (low) to green (high). */
+function badgePlate(v, d){ return `<i style="width:${d}%;background:${dsColor(v).fill}"></i>`; }
+/* Day Score badges: the art is the weather that earned (or lost) the score. TQ.wx = date -> [high F, wet, snow]. */
+const TQ_WX = {};
+function dsNoteWeather(w){
+  if(!w || !w.date || w.tmaxF == null) return;
+  TQ_WX[w.date] = [Math.round(w.tmaxF), (w.workMM != null ? w.workMM : (w.precipMM || 0)) > 2.5 ? 1 : 0, (w.snowCM || 0) > 0.5 ? 1 : 0];
+}
+const DS_PLATE_D = { freeze:43.5, cold:44.4, scorcher:44, hot:42.1, meh:47.1, nice:46.5, washout:44, off:49.4 };
+const DS_PLATE_Y = { freeze:47, cold:47.8, scorcher:48.8, hot:50.7, meh:57.9, nice:55.4, washout:54, off:57 };
+function dsKind(key, v){
+  if(isWeekendKey(key) || (DS.model && (DS.model.holidays || []).includes(key))) return 'off';
+  const w = TQ_WX[key]; if(!w) return null;
+  const [hi, wet, snow] = w;
+  if(snow) return hi <= 36 ? 'freeze' : 'cold';
+  if(wet) return 'washout';
+  if(v >= 90) return hi >= 75 ? 'scorcher' : hi <= 45 ? 'freeze' : 'cold';
+  if(v >= 70) return hi >= 68 ? 'hot' : 'cold';
+  return v >= 50 ? 'meh' : 'nice';
+}
+const DS_KIND_NAMES = { freeze:'Deep freeze', cold:'Cold', scorcher:'Scorcher', hot:'Hot', meh:'Meh', nice:'Too nice', washout:'Washout', off:'Day off' };
+function dsBadgeHTML(key, v, title){
+  if(v == null) return '';
+  const k = dsKind(key, v); if(!k) return dsChipHTML(v, title);
+  return `<span class="ds-badge" title="${esc((title || 'Day Score ' + v) + ' · ' + DS_KIND_NAMES[k])}" style="--cy:${DS_PLATE_Y[k]}%;--fg:${dsColor(v).dark ? '#fff' : '#000'}"><img src="img/dayscore/${k}.png" alt="Day Score" loading="lazy">${badgePlate(v, DS_PLATE_D[k])}<b>${v}</b></span>`;
+}
 function dsChipHTML(v, title){
   if(v == null) return '';
   const c = dsColor(v);
@@ -5627,6 +5667,13 @@ function tsBadgeHTML(v, cls){
   if(v == null) return '';
   const t = tsTier(v), p = TS_PANELS[t - 1];
   return `<span class="ts-badge ${p[1] ? 'dk' : 'lt'}${cls ? ' ' + cls : ''}" title="TruckScore ${v}" style="--cy:${(p[0] / 256 * 100).toFixed(1)}%;--fs:${(p[2] / 188 * 100).toFixed(2)}cqw"><img src="img/truckscore/badge_${String(t).padStart(2, '0')}.png" alt="TruckScore ${v}" loading="lazy"><b>${v}</b></span>`;
+}
+// calendar-size badge: no wordmark, number sits in the round plate (TS_MINI_Y = plate center, % of height)
+const TS_MINI_Y = [52.1,51,52,52.4,53.5,52.4,51.9,51.3,54.9,54.6];
+function tsMiniHTML(v){
+  if(v == null) return '';
+  const t = tsTier(v);
+  return `<span class="ts-mini" title="TruckScore ${v}" style="--cy:${TS_MINI_Y[t - 1]}%"><img src="img/truckscore/mini_${String(t).padStart(2, '0')}.png" alt="TruckScore ${v}" loading="lazy"><b>${v}</b></span>`;
 }
 function tsMoodHTML(v){
   if(v == null) return '';
@@ -5662,7 +5709,7 @@ async function tqLoadDayScores(){
     for(const u of urls){
       const res = await fetchWithTimeout(u, 20000);
       if(!res.ok) continue;
-      for(const w of dsParseForecast(await res.json()) || []){ if(w.date > today) continue; const r = dsScoreDay(DS.model, w); if(r) TQ.ds[w.date] = r.score; }
+      for(const w of dsParseForecast(await res.json()) || []){ dsNoteWeather(w); if(w.date > today) continue; const r = dsScoreDay(DS.model, w); if(r) TQ.ds[w.date] = r.score; }
     }
   }catch(e){ console.warn('TruckScore day scores not loaded:', e && e.message); }
 }
@@ -5676,6 +5723,10 @@ async function tqLoad(){
     if(!q || !q.companies || !h || !h.score) return;
     tqSetData(q, h);
   }catch(e){ return; }
+  try{
+    const r = await fetchWithTimeout('data/truckscore/weather.json', 20000);
+    if(r.ok){ const past = await r.json(); for(const k in past) if(!TQ_WX[k]) TQ_WX[k] = past[k]; }
+  }catch(e){}
   tqRerender();
   await tqLoadDayScores();
   tqRerender();
@@ -5825,7 +5876,8 @@ function renderDayScore(){
   el.title = 'Day Score 0-100: how promising each day looks for finding idling trucks (cold and hot beat mild; rain, snow, weekends and holidays are low). Fitted on your own filming days; it explains only ~13% of day-to-day variation, so treat it as a nudge. Hover a day for the reasons.';
   el.innerHTML = '<div class="ds-row">' + DS.days.map(d => {
     const p = d.weather.date.split('-').map(Number), dn = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short' });
-    return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + ' ' + p[1] + '/' + p[2] + '</div>' + chip(d.score) +
+    dsNoteWeather(d.weather);
+    return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + ' ' + p[1] + '/' + p[2] + '</div>' + (dsKind(d.weather.date, d.score) ? dsBadgeHTML(d.weather.date, d.score) : chip(d.score)) +
       '<div>' + dsIcon(d.weather) + '</div><div class="tm">' + Math.round(d.weather.tmaxF) + '°/' + Math.round(d.weather.tminF != null ? d.weather.tminF : d.weather.tmaxF) + '°</div></div>';
   }).join('') + '</div>';
 }
@@ -6129,7 +6181,7 @@ function renderDashboard(){
       <div class="dd">${new Date(ky,km-1,kd).toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'})}</div>
       <div class="dm">${e.length} incidents · ${inferHours(main).toFixed(1)}h${overtime.length ? ` · ${overtime.length} overtime truck${overtime.length===1?'':'s'}` : ''}</div>
       <div><b>${moneyShort(est)}</b> est · ${moneyShort(rec)} in</div>
-      ${dsChipHTML(dayScoreFor(k))}${tsBadgeHTML(dayTruckScore(k, e))}
+      <span class="day-badges">${dsBadgeHTML(k, dayScoreFor(k))}${tsBadgeHTML(dayTruckScore(k, e))}</span>
     </div>`;
   }).join('') || '<div class="empty">No activity recorded yet.</div>';
 
