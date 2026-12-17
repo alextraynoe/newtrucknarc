@@ -4346,13 +4346,14 @@ function renderSelfPursue(){
 
   // ---- 6. hearing-day helper ----
   const daySel = document.getElementById('sp-day-select');
-  const dayKeys = dates.filter(k => views.some(v => v.hearingKey === k));
+  // Paid cases need no hearing prep, so the day helper skips them (they stay in the table above).
+  const dayKeys = dates.filter(k => views.some(v => v.hearingKey === k && !v.paid));
   if(!dayKeys.includes(spUI.day)) spUI.day = dayKeys.find(k => k >= spDayKey(today)) || dayKeys[0] || '';
   daySel.innerHTML = dayKeys.length ? dayKeys.map(k => {
     const [y, m, d] = k.split('-').map(Number);
-    return `<option value="${k}"${k === spUI.day ? ' selected' : ''}>${esc(spFmtDay(new Date(y, m - 1, d)))} — ${views.filter(v => v.hearingKey === k).length} cases</option>`;
+    return `<option value="${k}"${k === spUI.day ? ' selected' : ''}>${esc(spFmtDay(new Date(y, m - 1, d)))} — ${views.filter(v => v.hearingKey === k && !v.paid).length} cases</option>`;
   }).join('') : '<option value="">No hearing dates yet</option>';
-  const dayViews = views.filter(v => v.hearingKey === spUI.day);
+  const dayViews = views.filter(v => v.hearingKey === spUI.day && !v.paid);
   const missing = [];
   if(dayViews.length){
     if(!dayViews.some(v => spPlateOf(v.c))) missing.push('Plate');
@@ -4380,7 +4381,10 @@ function renderSelfPursue(){
         : (v.c.complaint ? `${esc(v.c.complaint)} <span class="sp-dim">— no nycidling link for this complaint in the master sheet yet</span>` : '');
       const priorRows = priors.map((p, i) => row('Prior ' + (i + 1), p.summons
         ? `<a href="${esc(spTicketFinderUrl(p.summons))}" target="_blank" rel="noopener">${esc(p.text)} ↗</a>` : esc(p.text))).join('');
+      const sheetDay = v.o && v.c.hearingDate ? parseDate(v.c.hearingDate) : null;
+      const moved = sheetDay && v.hearing && spDayKey(sheetDay) !== v.hearingKey;
       return `<div class="sp-day-card"><h3>${esc(v.c.company) || '—'} · ${v.c.summons ? `<a href="${esc(spTicketFinderUrl(v.c.summons))}" target="_blank" rel="noopener">${esc(v.c.summons)}</a>` : esc(v.c.complaint)}</h3>
+        ${moved ? row('Rescheduled', 'OATH moved this hearing from ' + esc(fmtDateMDY(sheetDay)) + ' to ' + esc(fmtDateMDY(v.hearing))) : ''}
         ${row('OATH status', esc(v.statusLabel) + (v.o && v.o.hearingResult ? ' · ' + esc(v.o.hearingResult) : ''))}
         ${row('Plate', esc(plate))}${row('Idling window', esc(win))}
         ${row('Offense', esc(spOffenseLabel(v)) !== '—' ? esc(spOffenseLabel(v)) + (v.c.mailIn ? ' · mail-in ' + esc(v.c.mailIn) : '') : '')}
