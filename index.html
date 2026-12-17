@@ -191,18 +191,13 @@
   .tier-C{background:rgba(176,125,29,.18); color:var(--warn);}
   .tier-D{background:rgba(192,57,43,.16); color:var(--danger);}
   .tier-U{background:var(--panel2); color:var(--dim);}
-  #ct-stats, #ct-score-stats{grid-template-columns:repeat(6,1fr);}
-  #ct-score-stats{margin-bottom:12px;}
-  #ct-score-stats .stat-card{padding:10px 10px;}
-  #ct-score-stats .stat-card .value{font-size:1.2em;}
-  #ct-score-stats .stat-card .label{font-size:.66em;}
-  #ct-score-stats .stat-card .sub{font-size:.66em; line-height:1.45;}
+  #ct-stats{grid-template-columns:repeat(6,1fr);}
   #ct-stats .stat-card{padding:10px 10px;}
   #ct-stats .stat-card .value{font-size:1.2em;}
   #ct-stats .stat-card .label{font-size:.66em;}
   #ct-stats .stat-card .sub{font-size:.66em; line-height:1.45;}
-  @media (max-width:1100px){ #ct-stats, #ct-score-stats{grid-template-columns:repeat(3,1fr);} }
-  @media (max-width:640px){ #ct-stats, #ct-score-stats{grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:1100px){ #ct-stats{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:640px){ #ct-stats{grid-template-columns:repeat(2,1fr);} }
   #ct-table th.num, #ct-table td.num{text-align:right;}
   #ct-table tr.ct-mine td:nth-child(2){font-weight:700;}
   #ct-table tbody tr[data-ctname]{cursor:pointer;}
@@ -283,7 +278,25 @@
   .cal-cell .hrs{color:var(--blue2); font-weight:700;}
   .cal-cell.has-score{padding-bottom:26px;}
   .cal-cell .cal-score{position:absolute; right:6px; bottom:5px; line-height:1;}
-  .cal-cell .cal-score .tier{min-width:0; padding:2px 6px; font-size:.95em;}
+  .tq-chip{display:inline-block; padding:1px 6px; border-radius:99px; font-weight:700; font-variant-numeric:tabular-nums; background:#eef0f3; color:#374151; line-height:1.35;}
+  .tq-chip.up{background:#d4edda; color:#1b6b33;}
+  .tq-chip.down{background:#f8d7da; color:#9b2c2c;}
+  .ts-badge{position:relative; display:inline-block; width:112px; max-width:100%; container-type:inline-size; vertical-align:middle; line-height:0;}
+  .ts-badge img{width:100%; height:auto; display:block;}
+  .ts-badge b{position:absolute; left:50%; top:var(--cy); transform:translate(-50%,-50%); font:italic 800 var(--fs)/1 "Avenir Next Condensed","Avenir Next",system-ui,sans-serif; font-size:max(var(--fs), 11px); color:#fff; text-shadow:0 0 2px rgba(0,0,0,.9);}
+  .ts-badge.dk b{color:#141414; text-shadow:0 0 2px rgba(255,255,255,.9);}
+  .cal-cell .cnt .tq-chip{font-size:11px; font-weight:700; vertical-align:middle;}
+  .cal-cell .ts-badge{display:block; width:100%; max-width:118px; margin:4px auto 0;}
+  .ts-mood{width:84px; height:84px; object-fit:contain; display:block; margin:0 auto;}
+  .stat-card.ts-card{display:flex; flex-direction:column; align-items:center; gap:4px; justify-content:center;}
+  .stat-card.ts-card .ts-badge{width:100%; max-width:200px;}
+  .day-row .ts-badge, .hb-ts .ts-badge{width:92px; flex:none;}
+  .hb-ts{display:flex; align-items:center; gap:8px;} .hb-ts .ts-slot{display:flex; flex-direction:column; align-items:center; gap:1px; flex:none; width:80px;} .hb-ts .ts-slot .ts-badge{width:80px;} .hb-ts .ts-slot .ds-lbl{font-size:9.5px; padding:0 5px;} .hb-ts > :first-child{flex:1 1 0; min-width:0; overflow:hidden;} .hb-ts .ds-lbl{flex:none;}
+  .ds-lbl{font-size:11px; padding:1px 6px; white-space:nowrap;}
+  .cal-cell .dsc .ds-lbl{display:table; margin:3px 0 0; font-size:10px; padding:0 5px;}
+  @media (max-width:640px){ .day-row{flex-wrap:wrap; row-gap:4px;} .day-row .dd{min-width:0 !important; flex:1 1 40%;} .day-row .dm{flex:1 1 55%;} .day-row .ts-badge{width:76px; margin-left:auto;} .hb-ts .ts-badge, .hb-ts .ts-slot{width:68px;} }
+  .hb-ts .hb{flex:1; min-width:0;}
+  .hb-ts .ts-slot{width:86px; flex:none;}
   .cal-cell .rate{color:var(--orange2); font-weight:700;}
   .cal-cell.empty-day{opacity:.35;}
   .cal-head{color:var(--dim); font-size:.7em; text-transform:uppercase; text-align:center; padding-bottom:4px; font-weight:700;}
@@ -554,7 +567,7 @@
     <div class="grid" id="cal-stats"></div>
     <div class="panel">
       <h2>Hours Worked &amp; Hourly Rate <span class="tag" id="cal-label">This month</span></h2>
-      <p class="desc">Days are bucketed by when incidents actually <b>occurred</b> (the video clip's From timestamp). Hours come from clustering the real From/To spans of <b>main-shift (weekday, 5am-6pm)</b> sightings only — a 1.5hr+ gap starts a new shift, padded 30min each side. Weekend or before-5am/after-6pm sightings don't cluster into hours at all; they're counted separately as "overtime trucks". Cell color runs red → green as the day's estimated value approaches the month's max; the weekly total column uses its own red → green scale across weeks. Click a day for totals and details.</p>
+      <p class="desc">Days are bucketed by when incidents actually <b>occurred</b> (the video clip's From timestamp). Hours come from clustering the real From/To spans of <b>main-shift (weekday, 5am-6pm)</b> sightings only — a 1.5hr+ gap starts a new shift, padded 30min each side. Weekend or before-5am/after-6pm sightings don't cluster into hours at all; they're counted separately as "overtime trucks". Each day is colored by its TruckScore, and each week by the average TruckScore of its days. DS is the Day Score: how promising the day was for finding trucks. Click a day for totals and details.</p>
       <div class="search-row">
         <button class="btn ghost" id="cal-prev">←</button>
         <select id="cal-month"></select>
@@ -611,7 +624,7 @@
     </div>
     <div class="two-col">
       <div class="panel">
-        <h2>Top Days <span class="tag">most incidents in a single day</span></h2>
+        <h2>Top Days <span class="tag" id="stats-topdays-tag">most incidents in a single day</span></h2>
         <div id="stats-topdays"></div>
       </div>
       <div class="panel">
@@ -659,7 +672,7 @@
       </div>
       <div class="panel">
         <h2>Worst Companies <span class="tag">probably won't pay</span></h2>
-        <p class="desc">Ranked by disqualification/dismissal rate among each company's resolved filings (5+ resolved required, so a single bad case doesn't look like 100%).</p>
+        <p class="desc">Ranked by how often each company has paid, counting unpaid defaults, dismissals and disqualifications against them. Only tickets that have had a year since their hearing count, and a company needs 5 of them.</p>
         <div id="stats-top-volume"></div>
       </div>
     </div>
@@ -737,14 +750,12 @@
   <!-- COMPANY TIERS: respondents ranked by what NYC's own history says a summons against them is worth. Built by renderCompanyTiers(). -->
   <section class="tab-content" id="tab-tiers">
     <div class="sp-status" id="ct-status"></div>
-    <div class="grid" id="ct-score-stats"></div>
 
     <div class="panel">
       <h2>Company Rankings <span class="tag" id="ct-table-tag"></span></h2>
       <p class="desc">Every respondent with 100+ idling summonses in NYC's open data (violations 2022–24), ranked by <b>expected bounty per summons</b>. Click a column to sort. Your own filings sit alongside, so you can see where your effort is going.</p>
       <div class="search-row">
         <input type="search" id="ct-search" placeholder="Search company…">
-        <select id="ct-filter-tier"><option value="">All scores</option><option value="b8">Score 8–10</option><option value="b6">Score 6–7</option><option value="b4">Score 4–5</option><option value="b1">Score 1–3</option><option value="none">No records found</option></select>
         <label class="check-row"><input type="checkbox" id="ct-mine"> Only companies I've filed on</label>
         <label class="check-row"><input type="checkbox" id="ct-unrated"> Include unrated (&lt;100 summonses)</label>
         <button class="btn ghost" id="ct-refresh" title="Re-pull the aggregates from NYC OATH open data">Refresh NYC data</button>
@@ -755,11 +766,10 @@
     <div class="panel" id="ct-detail" style="display:none;"></div>
 
     <div class="panel">
-      <h2>How the scores are built</h2>
+      <h2>How the rankings are built</h2>
       <div class="desc" style="margin-top:0;">
         <p><b>Expected $ / summons</b> = 25% × (penalties on tickets that ended <i>paid in full</i>) ÷ <i>all</i> tickets for that respondent. Dismissed, unpaid and still-defaulted tickets count as $0, and a respondent who defaults and later pays ($1,000–$2,000 penalty) is worth more than one who pays on time ($350–$600) — the same quantity the Estimated Grand Total uses for open rows.</p>
-        <p><b>Shrinkage:</b> small samples are pulled toward the citywide average (as if 40 extra summonses sat at the mean), so a respondent with a handful of lucky tickets can't look like a star. Respondents under 100 NYC summonses have no NYC-only ranking (<i>—</i>), but still get a score from the model above.</p>
-        <p><b>Company score (1–10)</b> = expected dollars per <i>filed complaint</i> for every company you've filed on: the company's own NYC idling record (when it has one) blended with a prior, times the chance DEP doesn't disqualify it. Bands: &lt;$20 = 1, then $35 / $55 / $75 / $95 / $120 / $150 / $190 / $240. A company with no records anywhere still gets an estimate — the average for a company nothing is known about — and is labelled <i>none</i> in the Conf. column. Built offline by <code>tools/build_scores.js</code> from free public sources (NYC OATH, NYS corporations, FMCSA) into <code>company_scores.json</code>; honest finding: beyond a company's own ticket record, those sources add very little predictive power, so most of the score's lift comes from NYC's real history with the company.</p>
+        <p><b>Shrinkage:</b> small samples are pulled toward the citywide average (as if 40 extra summonses sat at the mean), so a respondent with a handful of lucky tickets can't look like a star. Respondents under 100 NYC summonses aren't ranked (<i>—</i>).</p>
         <p><b>Reading the columns:</b> <i>Paid</i> is the share of tickets that ended paid in full; <i>Dismissed</i> is the share thrown out at hearing (tour buses, rental cars passing tickets to renters, ambulettes…); <i>Still default</i> is collection risk; <i>2nd/3rd</i> is the share of repeat-offense tickets (those pay more).</p>
         <p class="note">Caveats: NYC's data can't separate citizen-submitted tickets from DEP-inspector tickets, so this is the respondent's behaviour across all idling tickets. 2022–24 tickets are mostly but not fully resolved — some defaults will still pay, so values lean slightly low. NYC truncates respondent names at 30 characters and spells companies several ways; common ones are rolled up (Con Ed, Brinks, USIC, FedEx, Verizon…) and anything unrecognised stays separate. Respondent names are no longer published for 2026 tickets, so this is historical reputation, not a live feed.</p>
       </div>
@@ -911,7 +921,7 @@
     <h3>How This App Works <span class="close-x" data-close="rules-overlay">✕</span></h3>
 
     <h4>Where the data comes from</h4>
-    <p>One published Google Sheet holds five tabs: <b>ATNYC</b>, <b>AT</b>, and <b>Alt</b> (per-identity master logs of filed complaints), plus shared <b>Requested</b> and <b>Paid</b> tabs that both carry a <code>Dataset</code> column (spelled inconsistently across tabs — "ATNYC" vs "AT NYC" — so this app normalizes spacing/case before matching).</p>
+    <p>One published Google Sheet holds the data: <b>ATNYC</b>, <b>AT</b>, and <b>Alt</b> (per-identity master logs of filed complaints), a <b>Self-Pursue</b> tab, a <b>Disqualification Reasons</b> tab, plus shared <b>Requested</b> and <b>Paid</b> tabs that both carry a <code>Dataset</code> column (spelled inconsistently across tabs — "ATNYC" vs "AT NYC" — so this app normalizes spacing/case before matching).</p>
 
     <h4>Why the app still enriches live from NYC, even though the sheet already has some OATH fields</h4>
     <ul>
@@ -949,30 +959,34 @@
     <p>Both lags — request→paid and submission→hearing — have gotten dramatically worse over time, so lifetime averages would lowball reality. Forecasted payment dates come from DEP's queue: it pays requests in request-date order, so a newer request is due about one recent wait after it was sent, and one DEP has already passed by more than 30 days is flagged to follow up (without the model file, the old recent-lag method is used); estimated hearing dates (shown in italics for rows with no hearing yet, or as "overdue ~Xd" once the estimate has passed) use your last 50 submission→hearing gaps. Estimates are display-only and never feed the revenue math.</p>
 
     <h4>How Hours Worked / Hourly Rate is calculated</h4>
-    <p>There's no real clock-in data, so hours are inferred from clip timestamps: a gap of 1.5 hours or more between two clips starts a new "shift." Each shift is padded 30 minutes on either end. Only <b>main-shift</b> sightings (weekdays, 5am-6pm) count toward hours — anything on a weekend or before 5am/after 6pm is pulled out and counted separately as an "overtime truck" instead of being time-clustered. Hourly rate = that day's <b>estimated</b> payout ÷ that day's main-shift hours. A handful of source rows have a corrupted clip end-time (a date typo, an AM/PM flip); anything implying more than an hour for a single clip is treated as unreliable for hours math and surfaced in New Money as worth double-checking with DEP, rather than allowed to silently inflate a day's hours.</p>
+    <p>There's no real clock-in data, so hours are inferred from clip timestamps: a gap of 1.5 hours or more between two clips starts a new "shift." Each shift is padded 30 minutes on either end. Only <b>main-shift</b> sightings (weekdays, 5am-6pm) count toward hours — anything on a weekend or before 5am/after 6pm is pulled out and counted separately as an "overtime truck" instead of being time-clustered. Hourly rate = the <b>estimated</b> payout of that day's main-shift trucks ÷ that day's main-shift hours. (TruckScore counts every truck and every hour, evenings and weekends included.) A handful of source rows have a corrupted clip end-time (a date typo, an AM/PM flip); anything implying more than an hour for a single clip is treated as unreliable for hours math and surfaced in New Money as worth double-checking with DEP, rather than allowed to silently inflate a day's hours.</p>
 
     <h4>Offense tiers</h4>
-    <p>The Description column is scanned for "2nd offense" / "second offense" / "3rd offense" etc. Repeat offenses raise the fine ($350 / $440 / $600), and all expected-payout estimates use the right tier. First offense is assumed when nothing is mentioned.</p>
+    <p>Repeat offenses raise the fine ($350 / $440 / $600). For <b>money</b>, the tier is the highest of: what the description says ("Possible 3rd/subsequent offense" etc.), the exact amounts charged or paid, and earlier findings on the same plate. For <b>truck quality and TruckScore</b>, it is only what the description said when you filed it.</p>
 
     <h4>Incident time, not submission time</h4>
     <p>The calendar and all Stats group by when the violation actually <b>occurred</b> (the clip's From timestamp), falling back to the submission date for old rows without one. The estimated-hearing-date model only trusts months where a majority of filings have actually been reviewed — the few early returns from a mostly-unreviewed month are biased fast and are ignored.</p>
 
-    <h4>The grand formula (what every row is worth)</h4>
+    <h4>What every row is worth</h4>
     <ul>
       <li><b>Paid</b> — actual dollars received.</li>
-      <li><b>Requested / NYC shows Paid in Full</b> — full base payout. Confirmed money.</li>
-      <li><b>Defaulted</b> — a finding of violation exists; collection is roughly a coin-flip, so base × 0.5.</li>
-      <li><b>Hearing scheduled</b> — demonstrably moving, so no age fade: base × your lifetime win rate W.</li>
-      <li><b>Open (waiting)</b> — base × W × T(age), where T is your own conversion-tail curve, time-warped to today's slower pace: a 300-day-old row in a 2×-slower era is only "150 days along" and keeps most of its value, while a 2023 zombie is past the tail and fades to $0.</li>
+      <li><b>Requested / NYC shows Paid in Full</b> — full payout. Confirmed money.</li>
+      <li><b>Defaulted, hearing scheduled, or waiting</b> — the nightly model's expected payout for that row.</li>
       <li><b>Disqualified / dismissed</b> — $0.</li>
     </ul>
-    <p>W is measured lifetime-only on purpose: disqualifications resolve fast and wins resolve slow, so a "recent-only" win rate would be biased low. Hover the Estimated Grand Total card for the live per-category breakdown; the console logs it on every refresh.</p>
+    <p>If the nightly file is missing or more than 3 days old, the app uses a simpler built-in estimate and shows a badge saying so.</p>
+
+    <h4>Truck quality</h4>
+    <p>Each truck is worth 0.1 to 2.0, where 1.0 is an average truck: the chance the company pays (from its NYC ticket record, starting from the borough and plate state when little is known) times the payout for the offense <b>as you filed it</b>. A day's quality is its trucks added up minus the number of trucks, so 20 trucks worth 26.4 is <b>+6.4</b>. It's the same number the iPhone app shows.</p>
+
+    <h4>TruckScore</h4>
+    <p>How good a day was, 0 to 100, for days with 5+ trucks. The day's points (its trucks' quality added up) are compared with what a day with that Day Score usually brings; matching it is a 75. Working faster or slower than usual moves it by up to 8. From 85 up it's measured against your best day, March 2, 2026, which is a 99. Days through December 15, 2026 are locked.</p>
 
     <h4>Disqualification reasons</h4>
     <p>A sixth sheet tab maps Complaint Number → the specific disqualification reason (joined by complaint number, since disqualified filings never get a summons). Disqualified rows show the real reason wherever it appears.</p>
 
     <h4>Company names</h4>
-    <p>A ~130-entry lookup table maps known messy spellings ("CONSOLIDATED EDISON COMPANY OF NY INC.", "CONED", …) to one canonical name, so search finds all variants of the same real company. The table displays the name exactly as filed; searching matches both the raw and the canonical name.</p>
+    <p>A lookup table maps known messy spellings ("CONSOLIDATED EDISON COMPANY OF NY INC.", "CONED", …) to one canonical name, so search finds all variants of the same real company. The table displays the name exactly as filed; searching matches both the raw and the canonical name.</p>
   </div>
 </div>
 
@@ -2245,8 +2259,26 @@ function fcVsActualRows(history, actual, today){
   }
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
+/* Did the trucks we'd call good end up paying? Filings 18+ months old, grouped by truck quality. */
+function qualityVsActualHTML(rows, now){
+  if(!TQ.q) return '';
+  const B = [['Under 0.8', 0, 0.75], ['0.8–1.0', 0.75, 1.05], ['1.1–1.3', 1.05, 1.35], ['1.4 and up', 1.35, 9]].map(([l, lo, hi]) => ({ l, lo, hi, n:0, paid:0, usd:0 }));
+  for(const r of rows){
+    const d = incidentDateOf(r); if(!d || now - d.getTime() < 540 * 86400000) continue;
+    const s = truckQuality(r).score, b = B.find(x => s >= x.lo && s < x.hi), cat = categorize(r);
+    b.n++; b.usd += calReceivedFor(r); if(cat === 'paid' || cat === 'requested' || cat === 'pifUnclaimed') b.paid++;
+  }
+  const have = B.filter(b => b.n);
+  if(!have.length) return '';
+  return `<div class="fc-sub">Truck quality vs. what happened <span class="fc-note">(your filings from 18+ months ago)</span></div>
+    <div class="table-wrap"><table class="fc-table" id="fc-quality"><thead><tr><th>Truck quality</th><th>Filings</th><th>Paid so far</th><th>Collected per filing</th></tr></thead><tbody>` +
+    have.map(b => `<tr><td>${b.l}</td><td>${b.n.toLocaleString()}</td><td>${(100 * b.paid / b.n).toFixed(0)}%</td><td>${money(b.usd / b.n)}</td></tr>`).join('') +
+    `</tbody></table></div><p class="note">Company pay rates include some of these same tickets, so this flatters the score a little.</p>`;
+}
 function renderVsActual(){
-  const el = document.getElementById('fc-vsactual'); if(!el) return;
+  const host = document.getElementById('fc-vsactual'); if(!host) return;
+  host.innerHTML = '<div></div>' + qualityVsActualHTML(appData.merged || [], Date.now());
+  const el = host.firstElementChild;
   const rows = fcVsActualRows(fcHistory, fcActualByMonth(), new Date());
   if(!rows.length){ el.innerHTML = `<div class="empty">Builds up on its own: the first comparison appears once a month that a snapshot predicted has ended. ${fcHistory.length} snapshot${fcHistory.length === 1 ? '' : 's'} so far.</div>`; return; }
   el.innerHTML = '<div class="table-wrap"><table class="fc-table"><thead><tr><th>Month</th><th>Actually received</th><th>First prediction</th><th>Latest prediction</th></tr></thead><tbody>' +
@@ -2267,7 +2299,7 @@ function renderTierAudit(){
   const rows = all.filter(x => (!fcAuditIssue || x.issue === fcAuditIssue) && (!q || [x.company, x.summons, x.complaint, x.plate].join(' ').toLowerCase().includes(q)));
   const stateTxt = s => String(s || '').replace(/_/g, ' ');
   el.innerHTML = `<h2>Offense Tier Audit <span class="tag">${all.length.toLocaleString()} items</span></h2>
-    <p class="desc">Same plate, same window, counted against citywide data. Pending complaints: <b>${f2.toLocaleString()}</b> flagged 2nd but really 3rd+, <b>${f1.toLocaleString()}</b> repeats with no flag (DEP rarely escalates these on its own).</p>
+    <p class="desc">Counted by plate and state against citywide data, and only earlier tickets that were already decided on the day you filmed. Pending complaints: <b>${f2.toLocaleString()}</b> flagged 2nd but really 3rd+, <b>${f1.toLocaleString()}</b> repeats with no flag (DEP rarely escalates these on its own).</p>
     <div class="search-row"><select id="fc-audit-issue"><option value="">All issues (${all.length.toLocaleString()})</option>${Object.keys(counts).sort().map(k => `<option value="${esc(k)}"${k === fcAuditIssue ? ' selected' : ''}>${esc(k)} (${counts[k].toLocaleString()})</option>`).join('')}</select>
       <input type="search" id="fc-audit-q" placeholder="Company, plate, summons, complaint…" value="${esc(fcAuditQ)}"></div>
     <div class="table-wrap"><table id="fc-audit-table"><thead><tr><th>Issue</th><th>Complaint #</th><th>Summons #</th><th>Company</th><th>Plate</th><th>Stage</th><th>Flagged</th><th>True</th><th>Charged</th><th>Priors</th></tr></thead><tbody>${rows.slice(0, FC_AUDIT_SHOW).map(x => `<tr><td>${esc(x.issue)}</td><td>${esc(x.complaint)}</td><td>${summonsLink(x.summons, '—')}</td><td>${esc(x.company)}</td><td>${esc(x.plate)}</td><td>${esc(stateTxt(x.state))}</td><td>${x.flag_level}</td><td>${x.true_level}</td><td>${x.charged_level == null ? '—' : x.charged_level}</td><td>${x.priors_eligible}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">No matches.</td></tr>'}</tbody></table></div>
@@ -3685,6 +3717,7 @@ const HOME_COLUMNS = [
   { k:'_fcP',             label:'P(any pay)',       extra:false, render:r => { const x = fcItemFor(r); return x ? Math.round(100 * x.P_any_payout) + '%' : '—'; } },
   { k:'_fcMonth',         label:'Pay Month',        extra:false, render:r => { const x = fcItemFor(r); return x && x.expected_payment_month ? esc(fcMonthLabel(x.expected_payment_month)) : '—'; } },
   { k:'payout',          label:'My Payout',        extra:false, render:r => fcLive() && !['paid','requested','pifUnclaimed','dead'].includes(categorize(r)) ? `<span class="est" title="Not owed yet: model expected value">~${money(expectedPayoutFor(r))} exp.</span>` + (r._selfPursue ? ' <span class="badge dataset-at">50%</span>' : '') : money(r.payout) + (r._selfPursue ? ' <span class="badge dataset-at" title="Self-pursued: you get 50% of what OATH collects">50%</span>' : '') },
+  { k:'_tq',             label:'Truck Quality',    extra:false, render:r => tqTruckChip(r) || '—' },
   { k:'_rowType',        label:'Status',           extra:false, render:r => `<span class="badge ${bucketBadgeClass(r._rowType)}">${bucketLabel(r._rowType)}</span>` },
   { k:'dateSubmitted',   label:'Date Submitted',   extra:true,  render:r => esc(r.dateSubmitted)||'—' },
   { k:'licensePlate',    label:'Plate',            extra:true,  render:r => esc(r.licensePlate)||'—' },
@@ -3773,6 +3806,7 @@ function renderHome(){
         return av < bv ? -homeSort.dir : av > bv ? homeSort.dir : tieBreak(a,b);
       }
       if(homeSort.key === 'incident'){ av = incidentDateOf(a); bv = incidentDateOf(b); }
+      else if(homeSort.key === '_tq'){ av = (truckQuality(a) || {}).score; bv = (truckQuality(b) || {}).score; }
       else if(homeSort.key.startsWith('_x:')){ const h = homeSort.key.slice(3); av = (a._extra||{})[h]; bv = (b._extra||{})[h]; }
       else { av = a[homeSort.key]; bv = b[homeSort.key]; }
       if(dateKeys[homeSort.key]){
@@ -4670,35 +4704,52 @@ function renderStatsAnnualIncome(){
     ((beyond > 0.5 || undated > 0.5) ? `<p class="note">${beyond>0.5?`${money(beyond)} projected beyond ${years[years.length-1]}. `:''}${undated>0.5?`${money(undated)} has no incident date to project from.`:''}</p>` : '');
 }
 
+/* One day's numbers. Hours are main-shift only, so the $/hour uses main-shift trucks only too. */
+function calDayStat(key, entries){
+  const { main, overtime } = splitAfterHours(entries);
+  const sum = list => list.reduce((s,x)=>s+expectedPayoutFor(x.rec),0);
+  return { hours: inferHours(main), est: sum(entries), estMain: sum(main),
+    received: entries.reduce((s,x)=>s+calReceivedFor(x.rec),0), count: entries.length, overtime: overtime.length,
+    quality: dayQuality(key, entries), score: dayTruckScore(key, entries) };
+}
+
 /* One period's worth of the Calendar's stat cards (a month, or the year to date). `inPeriod(key)` picks
    which day keys count; dayStats is also what the month grid colors its cells from. */
 function calPeriodStats(byDay, inPeriod){
   const P = { dayStats: {}, hours: 0, est: 0, received: 0, filings: 0, overtime: 0 };
   for(const key of Object.keys(byDay)){
     if(!inPeriod(key)) continue;
-    const entries = byDay[key];
-    const { main, overtime } = splitAfterHours(entries);
-    const hours = inferHours(main);
-    const est = entries.reduce((s,x)=>s+expectedPayoutFor(x.rec),0);
-    const received = entries.reduce((s,x)=>s+calReceivedFor(x.rec),0);
-    P.dayStats[key] = { hours, est, received, count: entries.length, overtime: overtime.length, val: dayComposition(entries) };
-    P.hours += hours; P.est += est; P.received += received; P.filings += entries.length; P.overtime += overtime.length;
+    const st = calDayStat(key, byDay[key]);
+    P.dayStats[key] = st;
+    P.hours += st.hours; P.est += st.est; P.received += st.received; P.filings += st.count; P.overtime += st.overtime;
   }
+  const mean = a => a.length ? a.reduce((s,v)=>s+v,0)/a.length : null;
+  const keys = Object.keys(P.dayStats);
+  const scored = keys.filter(k => P.dayStats[k].score != null);
+  P.scoredDays = scored.length;
+  P.avgTruckScore = mean(scored.map(k => P.dayStats[k].score));
+  P.avgDayScore = mean(scored.map(k => dayScoreFor(k)).filter(v => v != null));
+  const graded = keys.filter(k => P.dayStats[k].quality != null), gradedTrucks = graded.reduce((n,k)=>n+P.dayStats[k].count,0);
+  P.qualityPerTruck = gradedTrucks ? 1 + graded.reduce((s,k)=>s+P.dayStats[k].quality,0)/gradedTrucks : null;
   P.activeDayKeys = Object.keys(P.dayStats).filter(k => !isWeekendKey(k));
   const qualifying = P.activeDayKeys.filter(k => P.dayStats[k].count > 3);
   P.avgTrucksPerDay = qualifying.length ? qualifying.reduce((s,k)=>s+P.dayStats[k].count,0)/qualifying.length : null;
   const rateDays = qualifying.filter(k => P.dayStats[k].hours > 0);
-  P.avgHourlyRate = rateDays.length ? rateDays.reduce((s,k)=>s+P.dayStats[k].est/P.dayStats[k].hours,0)/rateDays.length : null;
+  P.avgHourlyRate = rateDays.length ? rateDays.reduce((s,k)=>s+P.dayStats[k].estMain/P.dayStats[k].hours,0)/rateDays.length : null;
   return P;
 }
 // `ly` = the same period a year earlier ({filings, received}); `word` = "Month" | "Year".
 function calStatCardsHTML(P, ly, lyLabel, word){
+  const n0 = v => v != null ? Math.round(v) : '—';
   return `
+    <div class="stat-card"><div class="label">Avg TruckScore</div><div class="value blue">${n0(P.avgTruckScore)}</div><div class="sub">${P.scoredDays} scored day${P.scoredDays===1?'':'s'}</div></div>
+    <div class="stat-card"><div class="label">Avg Day Score</div><div class="value blue">${n0(P.avgDayScore)}</div><div class="sub">on those same days</div></div>
+    <div class="stat-card"><div class="label">Truck Quality</div><div class="value blue">${P.qualityPerTruck != null ? P.qualityPerTruck.toFixed(2) : '—'}</div><div class="sub">per truck · 1.00 is average</div></div>
     <div class="stat-card"><div class="label">Incidents</div><div class="value blue">${P.filings}</div><div class="sub">vs ${ly.filings} in ${lyLabel}</div></div>
     <div class="stat-card"><div class="label">Active Days</div><div class="value blue">${P.activeDayKeys.length}</div><div class="sub">weekdays only</div></div>
     <div class="stat-card"><div class="label">Hours Worked</div><div class="value blue">${P.hours.toFixed(1)}</div><div class="sub">main shift only${P.overtime?` · ${P.overtime} overtime trucks`:''}</div></div>
     <div class="stat-card"><div class="label">Avg Trucks / Day Worked</div><div class="value blue">${P.avgTrucksPerDay!=null?P.avgTrucksPerDay.toFixed(1):'—'}</div><div class="sub">weekdays with 4+ trucks only</div></div>
-    <div class="stat-card"><div class="label">Avg Hourly Rate</div><div class="value orange">${P.avgHourlyRate!=null?'$'+P.avgHourlyRate.toFixed(0)+'/hr':'—'}</div><div class="sub">estimated payout ÷ hours, same days</div></div>
+    <div class="stat-card"><div class="label">Avg Hourly Rate</div><div class="value orange">${P.avgHourlyRate!=null?'$'+P.avgHourlyRate.toFixed(0)+'/hr':'—'}</div><div class="sub">main-shift est. payout ÷ main-shift hours</div></div>
     <div class="stat-card"><div class="label">Estimated From ${word}</div><div class="value orange">${money(P.est)}</div><div class="sub">offense-aware expected payouts</div></div>
     <div class="stat-card"><div class="label">Received So Far</div><div class="value success">${money(P.received)}</div><div class="sub">incl. requested (as good as paid) · vs ${money(ly.received)} in ${lyLabel} · ${P.est>0 ? (P.received/P.est*100).toFixed(0)+'% of est.' : '—'}</div></div>
   `;
@@ -4767,47 +4818,29 @@ function renderCalendar(){
   const heads = document.getElementById('cal-heads');
   heads.innerHTML = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="cal-head">${d}</div>`).join('') + '<div class="cal-head">Week</div>';
 
-  const maxEst = Math.max(0, ...Object.values(dayStats).map(x=>x.est));
   const grid = document.getElementById('cal-grid');
   const startDow = new Date(y, m, 1).getDay();
   const daysInMonth = new Date(y, m+1, 0).getDate();
 
   // stats for ANY date (used by dimmed spillover days from the neighbouring months)
-  const statsForKey = (key) => {
-    const entries = byDayAll[key];
-    if(!entries) return null;
-    const { main, overtime } = splitAfterHours(entries);
-    return { hours: inferHours(main), est: entries.reduce((a,x)=>a+expectedPayoutFor(x.rec),0),
-             received: entries.reduce((a,x)=>a+calReceivedFor(x.rec),0), count: entries.length, overtime: overtime.length, val: dayComposition(entries) };
-  };
+  const statsForKey = (key) => byDayAll[key] ? calDayStat(key, byDayAll[key]) : null;
   const cellHTML = (dateObj, spill) => {
     const key = localDayKey(dateObj);
     const st = spill ? statsForKey(key) : dayStats[key];
-    const weekend = isWeekendKey(key);
-    let tint = '';
-    if(st && !spill){
-      if(weekend){
-        // Any activity on a weekend is a bonus (no main shift expected), so it always gets a
-        // faint "good" green rather than being scored against the month's est/max like weekdays.
-        tint = `style="background:hsla(120, 55%, 45%, 0.14);"`;
-      } else {
-        const ratio = maxEst > 0 ? Math.min(1, st.est/maxEst) : 0;
-        tint = `style="background:hsla(${Math.round(ratio*120)}, 65%, 45%, 0.22);"`;
-      }
-    }
+    // a day is colored by its TruckScore; days without one (under 5 trucks) stay plain
+    const tint = (st && !spill && st.score != null) ? `style="background:${tsTint(st.score)};"` : '';
     const sel = (key === calSelectedDay) ? ' selected' : '';
-    const rate = (st && st.hours > 0) ? Math.round(st.est / st.hours) : null;
+    const rate = (st && st.hours > 0) ? Math.round(st.estMain / st.hours) : null;
     // hours=0 means every sighting that day was after-hours (always true on weekends, since
     // nothing there counts as "main shift") — showing "0.0h" reads as a data gap, not a fact
     // worth stating, so show the overtime-truck count instead.
     const hoursLine = st && st.hours > 0
       ? `<div class="sub2 hrs">${st.hours.toFixed(1)}h${st.overtime?` +${st.overtime}OT`:''}</div>`
       : (st && st.overtime ? `<div class="sub2 hrs">${st.overtime} overtime truck${st.overtime===1?'':'s'}</div>` : '');
-    return `<div class="cal-cell${sel}${spill?' spill':''}${st && st.val ? ' has-score' : ''}" data-date="${key}" ${st ? `data-day="${key}"` : ''} ${tint}>
+    return `<div class="cal-cell${sel}${spill?' spill':''}" data-date="${key}" ${st ? `data-day="${key}"` : ''} ${tint}>
       <span class="wx-icon"></span>
-      <div class="d">${dateObj.getDate()}<span class="wx"></span><span class="dsc"></span></div>
-      ${st ? `<div class="cnt">${st.count}</div>${hoursLine}${rate!=null?`<div class="sub2 rate">$${rate}/hr</div>`:''}<div class="sub2">est ${moneyShort(st.est)}</div><div class="sub2">rec'd ${moneyShort(st.received)}</div>` : ''}
-      ${st && st.val ? `<div class="cal-score" title="Day value: expected $ per filing from the day's mix of companies and offense tiers (${(st.val.rep*100).toFixed(0)}% repeat offenses, ${(st.val.out*100).toFixed(0)}% out-of-state plates)"><span class="tier tier-${dayValueClass(st.val.ev)}">$${Math.round(st.val.ev)}</span></div>` : ''}
+      <div class="d">${dateObj.getDate()}<span class="wx"></span><span class="dsc">${dsChipHTML(dayScoreFor(key))}</span></div>
+      ${st ? `<div class="cnt">${st.count}${st.quality != null ? ' ' + tqDayChip(st.quality, st.count) : ''}</div>${hoursLine}${rate!=null?`<div class="sub2 rate">$${rate}/hr</div>`:''}<div class="sub2">est ${moneyShort(st.est)}</div><div class="sub2">rec'd ${moneyShort(st.received)}</div>${tsBadgeHTML(st.score)}` : ''}
     </div>`;
   };
 
@@ -4818,17 +4851,16 @@ function renderCalendar(){
     let cursor = new Date(y, m, 1 - startDow); // first Sunday of the grid
     const lastDay = new Date(y, m, daysInMonth);
     while(cursor <= lastDay){
-      let wCount = 0, wEst = 0, wRec = 0;
+      let wCount = 0, wEst = 0, wRec = 0, wScores = [];
       for(let i=0;i<7;i++){
         const dObj = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + i);
         const st = statsForKey(localDayKey(dObj));
-        if(st){ wCount += st.count; wEst += st.est; wRec += st.received; } // totals include spillover days
+        if(st){ wCount += st.count; wEst += st.est; wRec += st.received; if(st.score != null) wScores.push(st.score); } // totals include spillover days
       }
-      weeks.push({ start: cursor, wCount, wEst, wRec });
+      weeks.push({ start: cursor, wCount, wEst, wRec, wScore: wScores.length ? Math.round(wScores.reduce((a,b)=>a+b,0)/wScores.length) : null });
       cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 7);
     }
   }
-  const weekMaxEst = Math.max(0, ...weeks.map(w=>w.wEst));
   // Pass 2: render, now that the week-shading scale is known.
   let cells = '';
   for(const wk of weeks){
@@ -4838,8 +4870,7 @@ function renderCalendar(){
       const spill = dObj.getMonth() !== m || dObj.getFullYear() !== y;
       weekCells += cellHTML(dObj, spill);
     }
-    const wRatio = weekMaxEst > 0 ? Math.min(1, wk.wEst/weekMaxEst) : 0;
-    cells += weekCells + `<div class="cal-week-total" style="background:hsla(${Math.round(wRatio*120)}, 65%, 40%, 0.28);" title="Week of ${wk.start.toLocaleDateString()} — includes days from adjacent months">
+    cells += weekCells + `<div class="cal-week-total" ${wk.wScore != null ? `style="background:${tsTint(wk.wScore)};"` : ''} title="Week of ${wk.start.toLocaleDateString()}${wk.wScore != null ? ' · average TruckScore ' + wk.wScore : ''} — includes days from adjacent months">
       <b>${wk.wCount}</b><span>est ${moneyShort(wk.wEst)}</span><span>rec'd ${moneyShort(wk.wRec)}</span></div>`;
   }
   grid.innerHTML = cells;
@@ -4855,7 +4886,7 @@ function renderCalendar(){
       if(icon) icon.textContent = weatherIcon(days[dk]);
       if(DS.model && days[dk].w){
         const r = dsScoreDay(DS.model, days[dk].w), dsc = grid.querySelector(`[data-date="${dk}"] .dsc`);
-        if(r && dsc){ const c = dsColor(r.score); dsc.innerHTML = '<span class="ds-chip" title="Day Score ' + r.score + ' — ' + esc(r.notes.join(' · ')) + '" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + r.score + '</span>'; }
+        if(r && dsc){ const v = dayScoreFor(dk) != null ? dayScoreFor(dk) : r.score; dsc.innerHTML = dsChipHTML(v, 'Day Score ' + v + ' — ' + r.notes.join(' · ')); }
       }
     }
   });
@@ -4890,20 +4921,22 @@ function renderCalendar(){
         <div class="stat-card"><div class="label">Hours</div><div class="value blue">${s.hours.toFixed(1)}</div><div class="sub">main shift only</div></div>
         ${s.overtime ? `<div class="stat-card"><div class="label">Overtime Trucks</div><div class="value orange">${s.overtime}</div><div class="sub">before 5am/after 6pm or weekend</div></div>` : ''}
         <div class="stat-card"><div class="label">Estimated Total</div><div class="value orange">${money(s.est)}</div></div>
-        ${s.val ? `<div class="stat-card"><div class="label">Day Value</div><div class="value blue">${money(s.val.ev)}</div><div class="sub">expected per filing · ${measureMean() ? (100*s.val.ev/measureMean()).toFixed(0)+'% of your average' : ''}${s.hours > 0 ? ' · ' + money(s.val.total / s.hours) + '/hr' : ''}</div></div><div class="stat-card"><div class="label">Day Mix</div><div class="value blue">${(s.val.rep*100).toFixed(0)}% repeat</div><div class="sub">${(s.val.out*100).toFixed(0)}% out-of-state plates · ${(s.val.big*100).toFixed(0)}% big cos · ${(s.val.small*100).toFixed(0)}% small/unknown</div></div>` : ''}
+        ${dayScoreFor(calSelectedDay) != null ? `<div class="stat-card"><div class="label">Day Score</div><div class="value">${dayScoreFor(calSelectedDay)}</div><div class="sub">how promising the day was${s.score != null ? '. TruckScore is graded against this' : ''}</div></div>` : ''}
+        ${s.score != null ? `<div class="stat-card ts-card">${tsMoodHTML(s.score)}${tsBadgeHTML(s.score)}</div>` : ''}
+        ${s.quality != null ? `<div class="stat-card"><div class="label">Truck Quality</div><div class="value">${tqDayChip(s.quality, s.count)}</div><div class="sub">${(1 + s.quality / s.count).toFixed(2)} per truck · 1.00 is average</div></div>` : ''}
         <div class="stat-card"><div class="label">Received</div><div class="value success">${money(s.received)}</div><div class="sub">${s.est>0 ? (s.received/s.est*100).toFixed(0)+'% collected' : '—'}</div></div>
         <div class="stat-card"><div class="label">Still Outstanding</div><div class="value danger">${money(outstanding)}</div></div>
       </div>
       <div id="cal-map"></div>` +
       entries.map(e => {
-        const r = e.rec, sc = recScore(r);
+        const r = e.rec;
         return `<div class="chg-item">
           <div class="when">${e.from.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}${(e.to>e.from)?'–'+e.to.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):''}</div>
           <div class="what">
             ${datasetBadge(r.dataset)}
             <span class="badge ${bucketBadgeClass(r._rowType)}">${bucketLabel(r._rowType)}</span>
             ${r.offense>1?`<span class="badge disq">${r.offense===2?'2nd':'3rd'} offense</span>`:''}
-            ${sc ? `<span class="tier tier-${ctScoreClass(sc.score)}" title="${esc(sc.why)} · company score ${sc.score}/10">${recMeasure(r) ? money(recMeasure(r).ev) : sc.score}</span>` : ''}
+            ${tqTruckChip(r)}
             <b>${summonsLink(r.summons, 'Complaint ' + r.complaintNumber)}</b> · ${esc(r.company)}
             <span class="delta"> — est ${money(expectedPayoutFor(r))}${calReceivedFor(r)?', received '+money(calReceivedFor(r)):''}</span>
           </div>
@@ -5096,7 +5129,7 @@ function renderStats(){
     '<div class="empty">No incidents parsed.</div>';
 
   /* --- Top Days & Top Weeks (Sun–Sat), by incident count --- */
-  const byDay = {}, byWeek = {};
+  const byDay = {}, byWeek = {}, dayEntries = calDayBuckets(all);
   all.forEach(r => {
     const d = incidentDateOf(r); if(!d) return;
     const dk = localDayKey(d);
@@ -5113,10 +5146,14 @@ function renderStats(){
     const sun = new Date(ky,km-1,kd), sat = new Date(ky,km-1,kd+6);
     return sun.toLocaleDateString(undefined,{month:'short', day:'numeric'}) + '–' + sat.toLocaleDateString(undefined,{month:'short', day:'numeric', year:'2-digit'});
   };
-  const topDays = Object.keys(byDay).sort((a,b)=>byDay[b].n-byDay[a].n).slice(0,10);
+  const tsOf = {}; let anyTS = false;
+  for(const k of Object.keys(byDay)){ tsOf[k] = dayTruckScore(k, dayEntries[k]); if(tsOf[k] != null) anyTS = true; }
+  document.getElementById('stats-topdays-tag').textContent = anyTS ? 'best TruckScores' : 'most incidents in a single day';
+  const topDays = Object.keys(byDay).filter(k => !anyTS || tsOf[k] != null)
+    .sort((a,b)=>(anyTS ? tsOf[b]-tsOf[a] : 0) || byDay[b].n-byDay[a].n).slice(0,10);
   const tdMax = Math.max(0, ...topDays.map(k=>byDay[k].n));
   document.getElementById('stats-topdays').innerHTML =
-    topDays.map(k => hbar(fmtDayKey(k), byDay[k].n, tdMax, `${byDay[k].n} · est ${moneyShort(byDay[k].est)}`, 'var(--blue)')).join('') || '<div class="empty">No data.</div>';
+    topDays.map(k => `<div class="hb-ts">${hbar(fmtDayKey(k), byDay[k].n, tdMax, `${byDay[k].n} · est ${moneyShort(byDay[k].est)}`, 'var(--blue)')}<span class="ts-slot">${tsBadgeHTML(dayTruckScore(k, dayEntries[k]))}${dsChipHTML(dayScoreFor(k))}</span></div>`).join('') || '<div class="empty">No data.</div>';
   const topWeeks = Object.keys(byWeek).sort((a,b)=>byWeek[b].n-byWeek[a].n).slice(0,10);
   const twMax = Math.max(0, ...topWeeks.map(k=>byWeek[k].n));
   document.getElementById('stats-topweeks').innerHTML =
@@ -5255,10 +5292,11 @@ function renderStats(){
   /* --- Hot spots, and every single block on its own (Best Single Blocks now includes blocks
      that are ALSO part of a Hot Spot's merged range — it shows which specific block is driving
      a hot spot's numbers, not just the combined total) --- */
-  const newBlockAgg = hot => ({n:0, est:0, rec:0, days:new Set(), hot:!!hot,
+  const newBlockAgg = hot => ({n:0, est:0, rec:0, q:0, days:new Set(), hot:!!hot,
     violation:0, dismissed:0, admit:0, defaulted:0, regularPaid:0, resolved:0, disqOrDismissed:0});
   const tallyBlock = (agg, r, dayK) => {
     agg.n++; agg.est += expectedPayoutFor(r); agg.rec += receivedFor(r);
+    if(TQ.q) agg.q += truckQuality(r).score;
     if(dayK) agg.days.add(dayK);
     const outcome = hearingOutcome(r);
     if(outcome === 'violation') agg.violation++;
@@ -5293,6 +5331,7 @@ function renderStats(){
       tallyBlock(sAgg, r, dayK);
     }
   });
+  const blockQ = agg => TQ.q ? ` · quality ${(agg.q / agg.n).toFixed(2)}` : '';
   const blockBreakdownTitle = agg => {
     const hearingN = agg.violation + agg.dismissed;
     const winPct = hearingN ? (agg.violation/hearingN*100).toFixed(0)+'%' : '—';
@@ -5309,12 +5348,12 @@ function renderStats(){
     parsed ? `${hotN.toLocaleString()} of ${parsed.toLocaleString()} located filings (${(hotN/parsed*100).toFixed(1)}%) · ${hotDays.size} of ${allDays.size} days` : '';
   document.getElementById('stats-hotblocks').innerHTML =
     (hotList.map(k => hbar(k, blockAgg[k].n, hotMax,
-      `${blockAgg[k].n} · ${blockAgg[k].days.size} days · est ${moneyShort(blockAgg[k].est)}`, 'var(--orange2)')).join('') ||
+      `${blockAgg[k].n}${blockQ(blockAgg[k])} · ${blockAgg[k].days.size} days · est ${moneyShort(blockAgg[k].est)}`, 'var(--orange2)')).join('') ||
      '<div class="empty">No filings matched the hot spot list.</div>') +
     (unparsed ? `<p class="note">${unparsed.toLocaleString()} filings had addresses this couldn't resolve to a block (non-Manhattan grids, unusual formats) and are excluded from both panels.</p>` : '');
   document.getElementById('stats-otherblocks').innerHTML =
     otherList.map(k => hbar(k, singleBlockAgg[k].n, othMax,
-      `${singleBlockAgg[k].n} · ${singleBlockAgg[k].days.size} days · est ${moneyShort(singleBlockAgg[k].est)}`, 'var(--blue)', blockBreakdownTitle(singleBlockAgg[k]))).join('') ||
+      `${singleBlockAgg[k].n}${blockQ(singleBlockAgg[k])} · ${singleBlockAgg[k].days.size} days · est ${moneyShort(singleBlockAgg[k].est)}`, 'var(--blue)', blockBreakdownTitle(singleBlockAgg[k]))).join('') ||
     '<div class="empty">No blocks parsed yet.</div>';
 
   /* --- Time to payment: incident -> payment received --- */
@@ -5366,26 +5405,32 @@ function renderStats(){
   const topPayMax = Math.max(0, ...topPay.map(k=>payByCo[k]));
   document.getElementById('stats-top-payout').innerHTML =
     topPay.map(k => hbar(k, payByCo[k], topPayMax, money(payByCo[k]), 'var(--success)')).join('') || '<div class="empty">No payouts yet.</div>';
-  /* --- Worst Companies: highest disqualification/dismissal rate among RESOLVED filings,
-     minimum sample size so a single bad case doesn't read as "100% won't pay" --- */
-  const coResolved = {};
+  /* --- Worst Companies: lowest share of decided filings that got paid. A ticket only counts once it has had time to pay
+     (hearing over a year ago, or a disqualification on a filing 18+ months old), so quick dismissals don't outvote slow payers,
+     and a company that defaults and never pays ranks where it belongs. --- */
+  const coDecided = {}, nowMs = Date.now();
   all.forEach(r => {
     if(isUnknownCo(r.companyNorm)) return;
-    if(!RESOLVED[r._rowType]) return;
-    const c = (coResolved[r.companyNorm] = coResolved[r.companyNorm] || {resolved:0, dead:0});
-    c.resolved++;
-    if(r._rowType === 'disqualified' || r._rowType === 'dismissed') c.dead++;
+    const cat = categorize(r);
+    if(cat === 'open') return;
+    const h = parseDate(r.hearingDate), inc = incidentDateOf(r);
+    if(h ? nowMs - h.getTime() < 365 * 86400000 : !(cat === 'dead' && inc && nowMs - inc.getTime() > 540 * 86400000)) return;
+    const c = (coDecided[r.companyNorm] = coDecided[r.companyNorm] || {n:0, paid:0, dead:0, unpaid:0});
+    c.n++;
+    if(cat === 'dead') c.dead++;
+    else if(cat === 'paid' || cat === 'requested' || cat === 'pifUnclaimed') c.paid++;
+    else c.unpaid++;
   });
-  const WORST_CO_MIN_RESOLVED = 5;
-  const worstCo = Object.keys(coResolved)
-    .filter(k => coResolved[k].resolved >= WORST_CO_MIN_RESOLVED)
-    .map(k => ({ k, rate: coResolved[k].dead/coResolved[k].resolved, n: coResolved[k].resolved, dead: coResolved[k].dead }))
-    .sort((a,b) => b.rate - a.rate)
+  const WORST_CO_MIN_DECIDED = 5;
+  const worstCo = Object.keys(coDecided)
+    .filter(k => coDecided[k].n >= WORST_CO_MIN_DECIDED && coDecided[k].paid < coDecided[k].n)
+    .map(k => ({ k, ...coDecided[k], rate: coDecided[k].paid / coDecided[k].n }))
+    .sort((a,b) => a.rate - b.rate || b.n - a.n)
     .slice(0,10);
-  const worstMax = Math.max(0, ...worstCo.map(x=>x.rate));
   document.getElementById('stats-top-volume').innerHTML =
-    worstCo.map(x => hbar(x.k, x.rate, worstMax, `${(x.rate*100).toFixed(0)}% (${x.dead}/${x.n} disqualified or dismissed)`, 'var(--danger)')).join('') ||
-    `<div class="empty">No company has ${WORST_CO_MIN_RESOLVED}+ resolved filings yet.</div>`;
+    worstCo.map(x => hbar(x.k, 1 - x.rate, 1, `paid on ${x.paid} of ${x.n} (${(x.rate*100).toFixed(0)}%)` +
+      [x.unpaid ? ` · ${x.unpaid} unpaid` : '', x.dead ? ` · ${x.dead} dismissed or DQ'd` : ''].join(''), 'var(--danger)')).join('') ||
+    `<div class="empty">No company has ${WORST_CO_MIN_DECIDED}+ decided filings yet.</div>`;
 
   /* --- Top 8 schools/parks by incident count (standardized names) --- */
   const placeKeys = Object.keys(places).sort((a,b)=>places[b].n-places[a].n).slice(0,8);
@@ -5465,6 +5510,7 @@ function renderStats(){
     '<div class="empty">No timestamps found.</div>';
 
   renderStatsAnnualIncome();
+  renderVsActual();
 }
 
 /* ============================== RENDER: DASHBOARD (home) ============================== */
@@ -5475,6 +5521,164 @@ function goToTab(name){
   const el = document.getElementById('tab-'+name);
   if(el) el.classList.add('active');
   window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ============================== TRUCK QUALITY + TRUCKSCORE ==============================
+   Ported from the iOS app (FilingScore.swift, TruckScore.swift) so both show the same numbers.
+   A truck's quality is 0.1-2.0 (1.0 = an average truck), graded as it was filed. A day's Quality is the sum minus the
+   truck count. TruckScore (0-100) is the day's points against what a day with that Day Score usually brings, plus speed.
+   data/truckscore/ is generated by tools/build_truckscore_data.py from the app's own files. */
+const TQ = { q: null, h: null, idx: null, memo: new Map(), ds: {}, tried: false };
+const TS = { avgDollars: 94.9, notDQ: 0.937, minTrucks: 5, base: 13.215262493300772, perDS: 0.11951356101652975,
+  ptsPerHour: 3.4943330779698223, benchmark: 41.63338140504625, topFloor: 15, beatBy: 5,
+  boro: { manhattan: 0.676, brooklyn: 0.698, queens: 0.640, bronx: 0.534 }, ny: 0.708, out: 0.622 };
+function tqNorm(s){
+  const skip = new Set(['INC','INCORPORATED','LLC','CORP','CORPORATION','CO','COMPANY','LTD','LP','LLP','THE']);
+  return String(s || '').toUpperCase().replace(/&/g, ' AND ').replace(/[.']/g, '').replace(/[,-]/g, ' ').split(/\s+/).filter(w => w && !skip.has(w)).join(' ');
+}
+function tqSetData(q, h){
+  TQ.q = q; TQ.h = h; TQ.memo.clear(); TQ.idx = new Map();
+  for(const g of (q && q.aliases) || []){ const keys = g.map(tqNorm); for(const k of keys) TQ.idx.set(k, keys); }
+}
+function tqStats(name){
+  const key = tqNorm(name), keys = new Set(TQ.idx.get(key) || [key]);
+  for(const k of [...keys]) if(k.length > 22) for(let len = 22; len < Math.min(k.length, 31); len++) keys.add(k.slice(0, len));
+  let n = 0, paid = 0;
+  for(const k of keys){ if(k.length < 3 || !Object.prototype.hasOwnProperty.call(TQ.q.companies, k)) continue; const s = TQ.q.companies[k]; n += s[0]; paid += s[1]; }
+  return n > 0 ? { n, paid } : null;
+}
+function tqFiledTier(text){
+  const says = n => new RegExp('\\b' + n + '\\b(\\s+or\\s+subsequent)?\\s*(/\\s*subsequent\\s*)?offen', 'i').test(text || '');
+  return says('3rd') ? 3 : says('2nd') ? 2 : 1;
+}
+function tqBoro(r){
+  if(r._extra) for(const k of Object.keys(r._extra)) if(normKey(k).includes('boro')) return String(r._extra[k] || '').trim();
+  return '';
+}
+function tqRound(x){ const f = Math.floor(x), d = x - f; if(d === 0.5) return f % 2 === 0 ? f : f + 1; return Math.round(x); }
+/* One filing -> { score, dollars, tier, why }, or null until the data file has loaded. */
+function truckQuality(rec){
+  if(!TQ.q) return null;
+  const company = String(rec.company || '').trim(), named = company && company !== 'Unknown' ? company : '';
+  const st = String(rec.licenseState || '').trim().toUpperCase(), boro = tqBoro(rec), tier = tqFiledTier(rec.description);
+  const mk = named + '|' + st + '|' + boro + '|' + tier;
+  let v = TQ.memo.get(mk); if(v) return v;
+  const city = TQ.q.paidShare;
+  let factor = 1; const b = TS.boro[boro.toLowerCase()];
+  if(b) factor *= Math.sqrt(b / city);
+  if(st) factor *= Math.sqrt((st === 'NY' ? TS.ny : TS.out) / city);
+  const loc = Math.min(0.95, Math.max(0.2, city * factor));
+  const s = named ? tqStats(named) : null;
+  const p = s ? (s.paid + 10 * loc) / (s.n + 10) : loc;
+  const dollars = TS.notDQ * p * 0.25 * TQ.q.avgPenalty[tier];
+  v = { score: Math.min(2, Math.max(0.1, tqRound(dollars / TS.avgDollars * 10) / 10)), dollars, tier,
+    why: (tier > 1 ? (tier === 2 ? '2nd' : '3rd') + ' offense · ' : '') + (s ? s.paid + ' of ' + s.n.toLocaleString() + ' NYC tickets paid in full' : 'no company record, citywide average') };
+  TQ.memo.set(mk, v); return v;
+}
+function tqHours(entries){
+  if(!entries.length) return 0;
+  const spans = entries.map(e => { let to = parseDate(e.rec.clipTo); if(!to || to < e.from || to - e.from > 3600000) to = new Date(e.from.getTime() + 181000); return { from: e.from.getTime(), to: to.getTime() }; }).sort((a, b) => a.from - b.from);
+  let total = 0, start = spans[0].from, end = spans[0].to, n = 1;
+  for(const t of spans.slice(1)){
+    if(t.from - end >= 5400000){ total += (end - start) / 3600000 + (n > 1 ? 1 : 0.5); start = t.from; end = t.to; n = 1; }
+    else { end = Math.max(end, t.to); n++; }
+  }
+  return total + (end - start) / 3600000 + (n > 1 ? 1 : 0.5);
+}
+function tsValue(points, hours, dayScore){
+  const normal = TS.base + TS.perDS * dayScore, ratio = points / normal;
+  const volume = tqRound(ratio < 1 ? 75 + 50 * (ratio - 1) : 75 + 20 * Math.tanh((ratio - 1) / 0.9));
+  const speed = hours > 0 ? Math.min(8, Math.max(-8, tqRound((points / hours / TS.ptsPerHour - 1) * 10))) : 0;
+  const base = Math.min(99, Math.max(0, volume + speed));
+  if(base < 85) return base;
+  const reach = points - normal + speed;
+  if(reach >= TS.benchmark + TS.beatBy) return 100;
+  if(reach >= TS.benchmark - 1e-9) return 99;
+  return 85 + Math.floor(13.999 * Math.max(0, (reach - TS.topFloor) / (TS.benchmark - TS.topFloor)));
+}
+/* The locked history is for all three accounts together, so it's only used when the day isn't filtered to one of them. */
+function tqLocked(key){ return TQ.h && key <= TQ.h.lockedThrough && !tqFiltered(); }
+function tqFiltered(){ const el = document.getElementById('cal-filter-dataset'); return !!(el && el.value); }
+function dayQuality(key, entries){
+  if(!TQ.q || !entries || !entries.length) return null;
+  if(tqLocked(key) && TQ.h.quality[key] != null) return TQ.h.quality[key];
+  return Math.round(entries.reduce((s, e) => s + truckQuality(e.rec).score - 1, 0) * 10) / 10;
+}
+function dayTruckScore(key, entries){
+  if(!TQ.q || !entries) return null;
+  if(tqLocked(key)) return TQ.h.score[key] != null ? TQ.h.score[key] : null;
+  if(entries.length < TS.minTrucks || TQ.ds[key] == null) return null;
+  return tsValue(entries.reduce((s, e) => s + truckQuality(e.rec).score, 0), tqHours(entries), TQ.ds[key]);
+}
+function dayScoreFor(key){
+  if(TQ.h && TQ.h.dayScore && TQ.h.dayScore[key] != null) return TQ.h.dayScore[key];
+  if(TQ.ds[key] != null) return TQ.ds[key];
+  const f = DS.days.find(d => d.weather.date === key);
+  return f ? f.score : null;
+}
+function dsChipHTML(v, title){
+  if(v == null) return '';
+  const c = dsColor(v);
+  return `<span class="ds-chip ds-lbl" title="${esc(title || 'Day Score ' + v + ': how promising the day was for finding idling trucks')}" style="background:${c.fill};color:${c.dark ? '#fff' : '#000'}">DS ${v}</span>`;
+}
+function tsTier(v){ return v < 50 ? 1 : v < 60 ? 2 : v < 65 ? 3 : v < 70 ? 4 : v < 75 ? 5 : v < 80 ? 6 : v < 85 ? 7 : v < 90 ? 8 : v < 95 ? 9 : 10; }
+const TS_PANELS = [[128,0,16],[130,0,18],[125,1,17.5],[123,1,15.5],[124,1,16.5],[140,1,17],[129,1,18],[157,0,14],[163,0,15],[172,0,13]];
+function tsBadgeHTML(v, cls){
+  if(v == null) return '';
+  const t = tsTier(v), p = TS_PANELS[t - 1];
+  return `<span class="ts-badge ${p[1] ? 'dk' : 'lt'}${cls ? ' ' + cls : ''}" title="TruckScore ${v}" style="--cy:${(p[0] / 256 * 100).toFixed(1)}%;--fs:${(p[2] / 188 * 100).toFixed(2)}cqw"><img src="img/truckscore/badge_${String(t).padStart(2, '0')}.png" alt="TruckScore ${v}" loading="lazy"><b>${v}</b></span>`;
+}
+function tsMoodHTML(v){
+  if(v == null) return '';
+  return `<img class="ts-mood" src="img/truckscore/mood_${String(tsTier(v)).padStart(2, '0')}.png" alt="" loading="lazy">`;
+}
+function tsTint(v){
+  const stops = [[0.82,0.18,0.18],[0.98,0.82,0.15],[0.10,0.60,0.28]];
+  const [a, b, t] = v < 75 ? [stops[0], stops[1], Math.max(0, (v - 55) / 20)] : [stops[1], stops[2], Math.min(1, (v - 75) / 20)];
+  return 'rgba(' + [0, 1, 2].map(i => Math.round(255 * (a[i] + (b[i] - a[i]) * t))).join(',') + ',0.24)';
+}
+function tqFmt(q){ return (q > 0.049 ? '+' : q < -0.049 ? '−' : '±') + Math.abs(q).toFixed(1); }
+function tqDayChip(q, n){
+  if(q == null) return '';
+  const per = n ? q / n : 0;
+  return `<span class="tq-chip ${per > 0.049 ? 'up' : per < -0.049 ? 'down' : ''}" title="Truck quality: the day's trucks add up to ${tqFmt(q)} against the same number of average trucks">${tqFmt(q)}</span>`;
+}
+function tqTruckChip(rec){
+  const v = truckQuality(rec); if(!v) return '';
+  return `<span class="tq-chip ${v.score > 1.05 ? 'up' : v.score < 0.95 ? 'down' : ''}" title="Truck quality ${v.score.toFixed(1)} (1.0 is an average truck) · ${esc(v.why)}">${v.score.toFixed(1)}</span>`;
+}
+
+/* Loaded at boot, off the sheet load path. Days after the locked history need their Day Score, from Open-Meteo. */
+function tqRerender(){ if(appData && appData.merged && appData.merged.length){ renderDashboard(); renderCalendar(); renderStats(); } }
+async function tqLoadDayScores(){
+  if(!TQ.h) return;
+  try{
+    if(!DS.model){ const r = await fetchWithTimeout('data/day_score_model.json?v=6', 20000); if(r.ok) DS.model = await r.json(); }
+    if(!DS.model) return;
+    const today = localDayKey(new Date()), shift = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDayKey(d); };
+    const from = TQ.h.lockedThrough, urls = [], archiveEnd = shift(-60);
+    if(from < archiveEnd) urls.push('https://archive-api.open-meteo.com/v1/archive?latitude=40.75&longitude=-73.99&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max,weathercode&hourly=precipitation&timezone=America%2FNew_York&start_date=' + from + '&end_date=' + archiveEnd);
+    urls.push(DS_FORECAST_URL.replace('forecast_days=10', 'forecast_days=1&past_days=61'));
+    for(const u of urls){
+      const res = await fetchWithTimeout(u, 20000);
+      if(!res.ok) continue;
+      for(const w of dsParseForecast(await res.json()) || []){ if(w.date > today) continue; const r = dsScoreDay(DS.model, w); if(r) TQ.ds[w.date] = r.score; }
+    }
+  }catch(e){ console.warn('TruckScore day scores not loaded:', e && e.message); }
+}
+async function tqLoad(){
+  if(TQ.tried) return;
+  TQ.tried = true;
+  try{
+    const [a, b] = await Promise.all(['quality.json', 'history.json'].map(f => fetchWithTimeout('data/truckscore/' + f + '?d=' + localDayKey(new Date()), 30000)));
+    if(!a.ok || !b.ok) return;
+    const q = await a.json(), h = await b.json();
+    if(!q || !q.companies || !h || !h.score) return;
+    tqSetData(q, h);
+  }catch(e){ return; }
+  tqRerender();
+  await tqLoadDayScores();
+  tqRerender();
 }
 
 /* ============================== DAY SCORE (Calendar tab) ==============================
@@ -5925,6 +6129,7 @@ function renderDashboard(){
       <div class="dd">${new Date(ky,km-1,kd).toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'})}</div>
       <div class="dm">${e.length} incidents · ${inferHours(main).toFixed(1)}h${overtime.length ? ` · ${overtime.length} overtime truck${overtime.length===1?'':'s'}` : ''}</div>
       <div><b>${moneyShort(est)}</b> est · ${moneyShort(rec)} in</div>
+      ${dsChipHTML(dayScoreFor(k))}${tsBadgeHTML(dayTruckScore(k, e))}
     </div>`;
   }).join('') || '<div class="empty">No activity recorded yet.</div>';
 
@@ -6043,8 +6248,7 @@ function ctSnapshotData(){
 let ctData = null;                       // {fetchedAt, years, rows, total, builtin?}
 let ctState = { loading:false, error:'', tried:false, built:null, builtKey:'' };
 const ctUI = { sort:'eb', dir:-1, q:'', tier:'', mine:false, unrated:false, sortChosen:false };
-/* company_scores.json — built offline by tools/build_scores.js (1-10 score + expected $ per filed complaint for every
-   company you've filed on). Optional: without it the tab shows NYC's raw numbers only. */
+/* company_scores.json — built offline by tools/build_scores.js. The tab uses it for the NYC record of companies too small to rank. */
 let ctScores = null, ctScoresTried = false;
 /* idling.nyc's curated company groups (company_crosswalk.json) — the authority for "are these two names the same company". Optional. */
 async function ctLoadCrosswalk(){
@@ -6052,7 +6256,7 @@ async function ctLoadCrosswalk(){
     const res = await fetchWithTimeout('company_crosswalk.json?v=' + Date.now(), 20000);
     if(!res.ok) return;
     const j = await res.json();
-    if(j && Array.isArray(j.groups)){ ctSetCrosswalk(j.groups); ctState.builtKey = null; recScoreMemo.clear(); }
+    if(j && Array.isArray(j.groups)){ ctSetCrosswalk(j.groups); ctState.builtKey = null; }
   }catch(e){ /* no crosswalk file — heuristics only */ }
 }
 async function ctLoadScores(){
@@ -6063,87 +6267,48 @@ async function ctLoadScores(){
     const res = await fetchWithTimeout('company_scores.json?v=' + Date.now(), 20000);
     if(!res.ok) return;
     const j = await res.json();
-    if(j && j.companies && j.bands){ ctScores = j; recScoreMemo.clear(); if(!ctUI.sortChosen){ ctUI.sort = 'sev'; ctUI.dir = -1; } renderCompanyTiers(); if(appData && appData.merged && appData.merged.length) renderCalendar(); }
+    if(j && j.companies){ ctScores = j; renderCompanyTiers(); }
   }catch(e){ /* no scores file — fine */ }
 }
-function ctScoreClass(sc){ return sc >= 8 ? 'S' : sc >= 6 ? 'A' : sc >= 4 ? 'B' : sc >= 2 ? 'C' : 'D'; }
-/* Company score for ONE filing (Calendar etc.): the scores file holds every spelling of every company you've filed on,
-   so the stage-1 join key finds it directly; a name that isn't in the file gets the no-data estimate. null until the file loads. */
-const recScoreMemo = new Map();
-function recScore(rec){
-  if(!ctScores) return null;
-  const k = ctLoose(ctKey(rec.company));
-  if(!k) return null;
-  let v = recScoreMemo.get(k);
-  if(!v){ v = ctScoreFor([k], null); recScoreMemo.set(k, v); }
-  return v;
-}
-/* ---- Day / place value: expected $ per filing, priced from evidence (validated pieces; see CLAUDE.md "Day / place value") ----
-   E[$ | filing] = (1 - P(DQ)) x P(company pays) x payout(offense tier)
-   P(DQ) = ctScores.dqBase (~6.3%), P(pays) = the company's NYC idling paid share (company_scores.json, index 8; 67% for a company
-   with no record), payout = 25% (50% self-pursued) of the average penalty on tickets that end up paid: $544 / $735 / $922. */
-const MEASURE_PENALTY = { 1: 544, 2: 735, 3: 922 };
+/* ---- Place value: the same truck quality as everywhere else, grouped by place ---- */
 function boroOf(r){
-  let b = '';   // the borough lives in the row's extra columns (header "Borough of Occurrence")
-  if(r._extra) for(const k of Object.keys(r._extra)){ if(normKey(k).includes('boro')){ b = String(r._extra[k] || '').toUpperCase(); if(b) break; } }
+  const b = tqBoro(r).toUpperCase();
   return /MANH/.test(b) ? 'Manhattan' : /BRONX/.test(b) ? 'Bronx' : /BROOK/.test(b) ? 'Brooklyn' : /QUEEN/.test(b) ? 'Queens' : /STATEN/.test(b) ? 'Staten Island' : 'Unknown';
 }
-function recMeasure(rec){
-  if(!ctScores) return null;
-  const k = ctLoose(ctKey(rec.company)), e = k ? ctScores.companies[k] : null;
-  const paidShare = e && e[8] != null ? e[8] : 0.67, iN = e && e[7] != null ? e[7] : 0;
-  const tier = rec.offense || 1, st = String(rec.licenseState || '').toUpperCase().trim();
-  return { ev: (1 - (ctScores.dqBase || 0.063)) * paidShare * computePayout(MEASURE_PENALTY[tier] || MEASURE_PENALTY[1], rec), tier, out: !!st && st !== 'NY', iN, paidShare };
-}
-function dayComposition(entries){
-  if(!ctScores) return null;
-  let n = 0, total = 0, rep = 0, out = 0, big = 0, small = 0;
-  for(const e of entries){ const m = recMeasure(e.rec); if(!m) continue; n++; total += m.ev; if(m.tier > 1) rep++; if(m.out) out++; if(m.iN >= 500) big++; else if(m.iN < 5) small++; }
-  return n ? { n, total, ev: total / n, rep: rep / n, out: out / n, big: big / n, small: small / n } : null;
-}
-let measureMeanMemo = { n: -1, v: 0 };
-function measureMean(){
-  if(measureMeanMemo.n !== appData.merged.length || measureMeanMemo.s !== ctScores){
-    let t = 0, c = 0; for(const r of appData.merged){ const m = recMeasure(r); if(m){ t += m.ev; c++; } }
-    measureMeanMemo = { n: appData.merged.length, s: ctScores, v: c ? t / c : 0 };
-  }
-  return measureMeanMemo.v;
-}
-function dayValueClass(ev){ const r = measureMean() ? ev / measureMean() : 1; return r >= 1.15 ? 'S' : r >= 1.0 ? 'A' : r >= 0.85 ? 'B' : r >= 0.7 ? 'C' : 'D'; }
-/* Place table on the Calendar tab: composition-priced expected $ by borough x plate (last 12 months of filings) and by day type. */
 function placeValueHTML(byDayAll){
-  if(!ctScores) return '<div class="empty">Needs company_scores.json (loads at start).</div>';
-  const cut = Date.now() - 365 * 86400000, G = new Map(), mean0 = measureMean();
+  if(!TQ.q) return '<div class="empty">Truck quality is loading…</div>';
+  const cut = Date.now() - 365 * 86400000, G = new Map();
   for(const key of Object.keys(byDayAll)) for(const e of byDayAll[key]){
     if(e.from.getTime() < cut) continue;
-    const m = recMeasure(e.rec); if(!m) continue;
-    const g = boroOf(e.rec) + ' · ' + (m.out ? 'out-of-state plate' : 'NY plate');
-    const o = G.get(g) || { n: 0, ev: 0, rep: 0, small: 0 }; o.n++; o.ev += m.ev; if(m.tier > 1) o.rep++; if(m.iN < 5) o.small++; G.set(g, o);
+    const v = truckQuality(e.rec), st = String(e.rec.licenseState || '').toUpperCase().trim();
+    const g = boroOf(e.rec) + ' · ' + (st && st !== 'NY' ? 'out-of-state plate' : 'NY plate');
+    const o = G.get(g) || { n: 0, q: 0, usd: 0, rep: 0 }; o.n++; o.q += v.score; o.usd += v.dollars; if(v.tier > 1) o.rep++; G.set(g, o);
   }
-  const manNY = G.get('Manhattan · NY plate'), base = manNY && manNY.n >= 20 ? manNY.ev / manNY.n : mean0;
   const rows1 = [...G].filter(([, o]) => o.n >= 10).sort((a, b) => b[1].n - a[1].n).map(([g, o]) =>
-    `<tr><td>${esc(g)}</td><td class="num">${o.n.toLocaleString()}</td><td class="num">${(100 * o.rep / o.n).toFixed(0)}%</td><td class="num">${(100 * o.small / o.n).toFixed(0)}%</td><td class="num"><b>${money(o.ev / o.n)}</b></td><td class="num">${base ? (100 * (o.ev / o.n) / base).toFixed(0) + '%' : '—'}</td></tr>`).join('');
+    `<tr><td>${esc(g)}</td><td class="num">${o.n.toLocaleString()}</td><td class="num">${(100 * o.rep / o.n).toFixed(0)}%</td><td class="num"><b>${(o.q / o.n).toFixed(2)}</b></td><td class="num">${money(o.usd / o.n)}</td></tr>`).join('');
   const T = new Map();
   for(const key of Object.keys(byDayAll)){
     const entries = byDayAll[key]; if(entries.length < 6) continue;
-    const hours = inferHours(splitAfterHours(entries).main); if(hours < 1.5) continue;
+    const main = splitAfterHours(entries).main, hours = inferHours(main); if(hours < 1.5 || !main.length) continue;
     const cnt = {}; entries.forEach(e => { const b = boroOf(e.rec); cnt[b] = (cnt[b] || 0) + 1; });
     const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], type = cnt[top] / entries.length >= 0.8 ? top : 'Mixed';
-    const c = dayComposition(entries); if(!c) continue;
-    const o = T.get(type) || { days: 0, tph: 0, evf: 0, eph: 0 }; o.days++; o.tph += entries.length / hours; o.evf += c.ev; o.eph += c.total / hours; T.set(type, o);
+    const pts = main.reduce((s, e) => s + truckQuality(e.rec).score, 0);
+    const o = T.get(type) || { days: 0, tph: 0, q: 0, pph: 0, ts: 0, tsN: 0, ds: 0, dsN: 0 };
+    const dsv = dayScoreFor(key); if(dsv != null){ o.ds += dsv; o.dsN++; }
+    o.days++; o.tph += main.length / hours; o.q += pts / main.length; o.pph += pts / hours;
+    const sc = dayTruckScore(key, entries); if(sc != null){ o.ts += sc; o.tsN++; }
+    T.set(type, o);
   }
   const rows2 = [...T].filter(([, o]) => o.days >= 3).sort((a, b) => b[1].days - a[1].days).map(([t, o]) =>
-    `<tr><td>${esc(t)} days</td><td class="num">${o.days}</td><td class="num">${(o.tph / o.days).toFixed(1)}</td><td class="num">${money(o.evf / o.days)}</td><td class="num"><b>${money(o.eph / o.days)}</b></td></tr>`).join('');
-  return `<p class="desc">Expected dollars per filing = (1 − DQ chance) × (the company's chance of paying) × payout for the offense tier. It prices <b>what a filing is worth</b>; how many trucks you get per hour is a separate, usually bigger lever — see the second table.</p>
-    <div class="table-wrap"><table><thead><tr><th>Place · plate (last 12 months)</th><th class="num">Filings</th><th class="num">Repeat offense</th><th class="num">Small / unknown cos</th><th class="num">Expected $ / filing</th><th class="num">vs Manhattan NY plate</th></tr></thead><tbody>${rows1 || '<tr><td colspan="6">Not enough filings with a borough yet.</td></tr>'}</tbody></table></div>
-    <div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>Day type (80%+ in one borough)</th><th class="num">Days</th><th class="num">Filings / hour</th><th class="num">Expected $ / filing</th><th class="num">Expected $ / hour</th></tr></thead><tbody>${rows2 || '<tr><td colspan="5">Not enough full days yet.</td></tr>'}</tbody></table></div>
-    <p class="note">Validated on your closed-out days: a day's realized $/hour tracks filings per hour (rank corr 0.72) far more than $ per filing (0.37), and a single day's $/filing is mostly luck (~19 filings/day). The composition part (tier, company) is priced from NYC and payout rules because your day-level outcomes are ~99% first-offense Manhattan.</p>`;
+    `<tr><td>${esc(t)} days</td><td class="num">${o.days}</td><td class="num">${(o.tph / o.days).toFixed(1)}</td><td class="num">${(o.q / o.days).toFixed(2)}</td><td class="num"><b>${(o.pph / o.days).toFixed(1)}</b></td><td class="num">${o.dsN ? Math.round(o.ds / o.dsN) : '—'}</td><td class="num">${o.tsN ? Math.round(o.ts / o.tsN) : '—'}</td></tr>`).join('');
+  return `<p class="desc">Truck quality by place. 1.00 is an average truck; it combines the company's chance of paying with the offense you filed. A point is one average truck's worth, so <b>points per hour</b> is trucks per hour with quality counted in.</p>
+    <div class="table-wrap"><table><thead><tr><th>Place · plate (last 12 months)</th><th class="num">Filings</th><th class="num">Filed as repeat</th><th class="num">Truck quality</th><th class="num">Expected $ / filing</th></tr></thead><tbody>${rows1 || '<tr><td colspan="5">Not enough filings with a borough yet.</td></tr>'}</tbody></table></div>
+    <div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>Day type (80%+ in one borough)</th><th class="num">Days</th><th class="num">Trucks / hour</th><th class="num">Truck quality</th><th class="num">Points / hour</th><th class="num">Avg Day Score</th><th class="num">Avg TruckScore</th></tr></thead><tbody>${rows2 || '<tr><td colspan="7">Not enough full days yet.</td></tr>'}</tbody></table></div>`;
 }
-function ctBand(ev){ let sc = 1; for(const b of ctScores.bands) if(ev >= b) sc++; return sc; }
-function ctScoreFor(rawKeys, c){
-  for(const k of rawKeys){ const e = ctScores.companies[k]; if(e) return { score:e[0], ev:e[1], conf:e[2], why:e[4], pat:e[16] || null, h: (e.length > 9 && e[7] > 0) ? { n:e[7], paid:e[9], dism:e[10], dflt:e[11], mix:e[12], raw:e[13], o:e[14], pat:e[16] || null } : null }; }
-  const ev = (c && c.rated ? c.eb : ctScores.noRecordEV) * (1 - ctScores.dqBase);
-  return { score:ctBand(ev), ev, conf: (c && c.rated) ? 'high' : 'none', why: (c && c.rated) ? 'NYC idling record only' : 'not in the last score build — estimate for a company nothing is known about' };
+function ctScoreFor(rawKeys){
+  if(!ctScores) return null;
+  for(const k of rawKeys){ const e = ctScores.companies[k]; if(e) return { pat:e[16] || null, h: (e.length > 9 && e[7] > 0) ? { n:e[7], paid:e[9], dism:e[10], dflt:e[11], mix:e[12], raw:e[13] } : null }; }
+  return null;
 }
 
 function ctWhere(y){
@@ -6283,26 +6448,12 @@ function renderCompanyTiers(){
   else st = 'No NYC data yet. ' + (ctState.error ? '' : 'Opening this tab pulls it.');
   if(ctState.error) st += '<div class="sp-err">Couldn\'t reach NYC (' + esc(ctState.error) + ')' + (ctData ? ' — showing the ' + (ctData.builtin ? 'built-in copy' : 'last saved copy') + ' instead.' : '.') + ' Try “Refresh NYC data”.</div>';
   statusEl.innerHTML = st;
-  if(!ctData){ document.getElementById('ct-score-stats').innerHTML = ''; tbl.innerHTML = ''; document.getElementById('ct-table-tag').textContent = ''; return; }
+  if(!ctData){ tbl.innerHTML = ''; document.getElementById('ct-table-tag').textContent = ''; return; }
 
   const rawMine = ctMineRaw();
   const key = ctData.fetchedAt + ':' + ctData.rows.length + ':' + rawMine.size;
   if(ctState.builtKey !== key){ ctState.built = ctBuild(ctData, [...rawMine.keys()]); ctState.builtKey = key; }
   const T = ctState.built, mine = ctMine(rawMine, T);
-
-  // ---- score cards: your filings by company score ----
-  const scEl = document.getElementById('ct-score-stats');
-  if(ctScores){
-    const G = [['8–10', 8, 10], ['6–7', 6, 7], ['4–5', 4, 5], ['1–3', 1, 3]].map(([l, lo, hi]) => ({ l, lo, hi, f:0, est:0, ev:0, cos:0 }));
-    const none = { f:0, est:0, ev:0, cos:0 }; let allF = 0, allEv = 0, allEst = 0;
-    mine.forEach(o => { const sc = ctScoreFor([...o.raw], T.byKey.get(o.key)); const g = G.find(x => sc.score >= x.lo && sc.score <= x.hi);
-      g.f += o.filings; g.est += o.est; g.ev += sc.ev * o.filings; g.cos++; allF += o.filings; allEv += sc.ev * o.filings; allEst += o.est;
-      if(sc.conf === 'none'){ none.f += o.filings; none.est += o.est; none.ev += sc.ev * o.filings; none.cos++; } });
-    const sCard = (label, g, sub) => '<div class="stat-card"><div class="label">' + label + '</div><div class="value blue">' + g.f.toLocaleString() + '</div><div class="sub">filings (' + (allF ? Math.round(100 * g.f / allF) : 0) + '%) · ' + (g.f ? 'est. ' + money(g.ev / g.f) + ' / filing' : '—') + '<br>' + g.cos.toLocaleString() + (g.cos === 1 ? ' company' : ' companies') + (sub || '') + '</div></div>';
-    scEl.innerHTML = G.map(g => sCard('<span class="tier tier-' + (g.lo >= 8 ? 'S' : g.lo >= 6 ? 'A' : g.lo >= 4 ? 'B' : 'D') + '">' + g.l + '</span> score', g)).join('') +
-      sCard('<span class="tier tier-U">?</span> No records found', none, ' · estimated from the no-data average') +
-      '<div class="stat-card"><div class="label">All your filings</div><div class="value orange">' + money(allF ? allEv / allF : 0) + '</div><div class="sub">average est. $ per filed complaint<br>' + allF.toLocaleString() + ' filings · ' + mine.size.toLocaleString() + ' companies · score file ' + esc(ctScores.generated || '') + '</div></div>';
-  } else scEl.innerHTML = '';
 
   // ---- table rows: every rated company + any company you've filed on ----
   // Default view = the rated companies. "Only companies I've filed on" adds your unrated ones (that's your
@@ -6315,16 +6466,11 @@ function renderCompanyTiers(){
     seen.add(c.key); rows.push({ key:c.key, name:c.name, c, o });
   }
   if(ctUI.mine || ctUI.unrated || ctScores) mine.forEach((o, k) => { if(!seen.has(k)) rows.push({ key:k, name:o.name, c:null, o }); });
-  if(ctScores) rows.forEach(r => { r.s = ctScoreFor(r.o ? [...r.o.raw] : [r.key], r.c); });
+  if(ctScores) rows.forEach(r => { r.s = ctScoreFor(r.o ? [...r.o.raw] : [r.key]); });
   const q = ctUI.q.trim().toUpperCase();
   const view = rows.filter(r => {
     if(q && !r.name.toUpperCase().includes(q)) return false;
     if(ctUI.mine && !r.o) return false;
-    if(ctUI.tier){
-      if(!r.s) return false;
-      const sc = r.s.score, f = ctUI.tier;
-      if(f === 'none' ? r.s.conf !== 'none' : !(f === 'b8' ? sc >= 8 : f === 'b6' ? sc >= 6 && sc <= 7 : f === 'b4' ? sc >= 4 && sc <= 5 : sc <= 3)) return false;
-    }
     return true;
   });
   const val = (r, k) => {
@@ -6332,8 +6478,6 @@ function renderCompanyTiers(){
     switch(k){
       case 'name': return r.name;
       case 'rank': return (c && c.rated) ? -c.rank : -Infinity;
-      case 'sev': return r.s ? r.s.ev : -1;
-      case 'conf': return r.s ? ({ none:0, low:1, medium:2, high:3 }[r.s.conf] || 0) : 0;
       case 'eb': return (c && c.rated) ? c.eb : -Infinity;
       case 'n': return c ? c.n : (r.s && r.s.h) ? r.s.h.n : -1;
       case 'paidPct': return c ? c.paidPct : -1;
@@ -6352,21 +6496,19 @@ function renderCompanyTiers(){
     return (d || (val(b, 'eb') - val(a, 'eb')) || a.name.localeCompare(b.name)) * (d ? ctUI.dir : 1);
   });
   const cols = [['rank', '#'], ['name', 'Company'], ['eb', 'NYC $ / summons'], ['n', 'NYC summonses'], ['paidPct', 'Paid'], ['dismPct', 'Dismissed'], ['dfltPct', 'Still default'], ['mix', '2nd/3rd'], ['mine', 'Your filings'], ['got', 'Paid + requested'], ['est', 'Your est. total']];
-  if(ctScores) cols.splice(2, 0, ['sev', 'Score'], ['sev', 'Est $ / filing'], ['conf', 'Conf.']);
   const arrow = k => ctUI.sort === k ? (ctUI.dir < 0 ? ' ▼' : ' ▲') : '';
   const arrowShown = new Set();
   const head = '<thead><tr>' + cols.map(([k, l], i) => { const a = !arrowShown.has(k) ? arrow(k) : ''; arrowShown.add(k); return '<th data-ct="' + k + '"' + (i > 1 ? ' class="num"' : '') + '>' + l + a + '</th>'; }).join('') + '</tr></thead>';
   const MAXROWS = 500;
   const body = view.slice(0, MAXROWS).map(r => {
     const c = r.c, o = r.o;
-    const scCells = ctScores ? '<td class="num" title="' + esc(r.s.why) + '"><span class="tier tier-' + (r.s.score >= 8 ? 'S' : r.s.score >= 6 ? 'A' : r.s.score >= 4 ? 'B' : r.s.score >= 2 ? 'C' : 'D') + '">' + r.s.score + '</span></td><td class="num">' + money(r.s.ev) + '</td><td class="num" title="' + esc(r.s.why) + '">' + (r.s.conf === 'none' ? 'no records' : r.s.conf) + '</td>' : '';
     const tip = c ? (c.spellings + ' spelling' + (c.spellings > 1 ? 's' : '') + ' in NYC data · raw ' + money(c.raw) + ' per summons before shrinkage · ' + c.n.toLocaleString() + ' summonses') : 'No NYC history under this name';
     const h = (!c && r.s && r.s.h) ? r.s.h : null;   // too few NYC tickets to rank — still show their record from the offline lookup
     const hp = x => ctPct(x / h.n);
     const htip = h ? ' title="From the offline lookup (violations 2022–24): ' + h.n + ' NYC idling ticket' + (h.n > 1 ? 's' : '') + ' — too few to rank, so no # and the $ is raw, not shrunk"' : '';
     return '<tr data-ctname="' + esc(r.name) + '"' + (r.s && r.s.pat ? ' data-ctpat="' + esc(r.s.pat) + '"' : '') + (o ? ' class="ct-mine"' : '') + ' title="Click for this company\'s full NYC ticket history">' +
       '<td class="num">' + ((c && c.rated) ? c.rank : '—') + '</td>' +
-      '<td title="' + esc(tip) + '">' + esc(r.name) + '</td>' + scCells +
+      '<td title="' + esc(tip) + '">' + esc(r.name) + '</td>' +
       '<td class="num"' + htip + '>' + ((c && c.rated) ? money(c.eb) : h ? '<span style="color:var(--dim)">' + money(h.raw) + '</span>' : '—') + '</td>' +
       '<td class="num">' + (c ? c.n.toLocaleString() : h ? h.n.toLocaleString() : '—') + '</td>' +
       '<td class="num">' + (c ? ctPct(c.paidPct) : h ? hp(h.paid) : '—') + '</td>' +
@@ -6485,7 +6627,6 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 document.getElementById('ct-search').addEventListener('input', debounce(() => { ctUI.q = document.getElementById('ct-search').value; renderCompanyTiers(); }, 150));
-document.getElementById('ct-filter-tier').addEventListener('change', e => { ctUI.tier = e.target.value; renderCompanyTiers(); });
 document.getElementById('ct-mine').addEventListener('change', e => { ctUI.mine = e.target.checked; renderCompanyTiers(); });
 document.getElementById('ct-unrated').addEventListener('change', e => { ctUI.unrated = e.target.checked; renderCompanyTiers(); });
 document.getElementById('ct-refresh').addEventListener('click', () => ctEnsureLoaded(true));
@@ -6617,7 +6758,8 @@ if(isFileProtocol){
   }
   fcLoad();         // nightly forecast; never blocks the sheet load
   dsLoad();         // day score: model file + 7-day weather; also off the load path
-  ctLoadScores();   // company scores (company_scores.json) — the Calendar shows them too, so load at boot, not just with the Company Tiers tab
+  ctLoadScores();   // company_scores.json: NYC record counts for the Company Tiers tab
+  tqLoad();         // truck quality + TruckScore
   loadAllData(!!appData.merged.length).catch(e => {
     console.error(e);
     setStatus('Refresh failed — showing last known data', false);

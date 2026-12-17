@@ -136,9 +136,7 @@ const openTab = p => p.$('[data-tab=tiers]').click();
     p.$('#ct-unrated').checked = true; p.$('#ct-unrated').dispatchEvent(new p.win.Event('change'));
     t('filter: "include unrated" adds NYC\'s small respondents', rowsOf(p).some(r => r[1] === 'SMALL'), true);
     p.$('#ct-unrated').checked = false; p.$('#ct-unrated').dispatchEvent(new p.win.Event('change'));
-    p.$('#ct-filter-tier').value = 'b1'; p.$('#ct-filter-tier').dispatchEvent(new p.win.Event('change'));
-    t('filter: without a scores file a score filter matches nothing', /Nothing matches/.test(p.$('#ct-table tbody').textContent), true);
-    p.$('#ct-filter-tier').value = ''; p.$('#ct-filter-tier').dispatchEvent(new p.win.Event('change'));
+    t('filter: the 1-10 score filter is gone', p.$('#ct-filter-tier'), null);
     p.$('#ct-search').value = 'edison'; p.$('#ct-search').dispatchEvent(new p.win.Event('input'));
     await wait(300);
     t('filter: search matches company names', rowsOf(p).map(r => r[1]), ['CON EDISON']);
@@ -223,64 +221,71 @@ const openTab = p => p.$('[data-tab=tiers]').click();
     MINE.length -= extra.length;
   }
 
-  // ---- 4b. company scores (1-10) for EVERY company you've filed on, including ones with no data ----
+  // ---- 4b. the 1-10 company score is gone, even with company_scores.json present ----
   {
-    const none = makePage();
-    await ready(none); openTab(none);
-    await until(() => none.$$('#ct-table tbody tr').length > 0);
-    t('scores: without company_scores.json there is no Score column and no score cards', [none.$$('#ct-table th').some(th => /^Score/.test(th.textContent)), none.$$('#ct-score-stats .stat-card').length], [false, 0]);
-
-    const p = makePage({ scores: true });
-    await ready(p); openTab(p);
-    await until(() => p.$$('#ct-score-stats .stat-card').length === 6);
-    const heads = p.$$('#ct-table th').map(th => th.textContent.replace(/[▼▲]/g, '').trim());
-    t('scores: Score, Est $/filing and Conf. columns appear after Company', heads.slice(0, 5), ['#', 'Company', 'Score', 'Est $ / filing', 'Conf.']);
-    const rows = rowsOf(p);
-    t('scores: every company you filed on is listed, not just rated ones (Tiny one-off included, Unknown not)', rows.some(r => r[1] === 'TINY ONE-OFF') && !rows.some(r => /UNKNOWN/.test(r[1])), true);
-    t('scores: default sort is est. $ per filing, best first (Amazon 10)', [rows[0][1], rows[0][2]], ['AMAZON', '10']);
-    t('scores: file values shown as given', [(rows.find(r => r[1] === 'CON EDISON') || [])[2], (rows.find(r => r[1] === 'CON EDISON') || [])[3]], ['7', '$128.00']);
-    const tiny = rows.find(r => r[1] === 'TINY ONE-OFF') || [];
-    t('scores: a company with no records still gets an estimate (no-data $100 x (1 - 6.3% DQ)) and says so', [tiny[2], tiny[3], tiny[4]], ['5', '$93.70', 'no records']);
-    t('scores: a rated NYC company you never filed on is scored from its NYC record alone', (rows.find(r => r[1] === 'WEAK TRUCKING') || [])[2] > 0, true);
-    const cards = p.$$('#ct-score-stats .stat-card').map(c => c.textContent.replace(/\s+/g, ' ').trim());
-    t('scores: cards split your filings by score band (8–10: Amazon 3; 6–7: Con Ed 2 + Action Carting 1; 4–5: Tiny 1; 1–3: Go NY 1)', cards.slice(0, 4).map(c => +c.match(/score(\d+)filings/)[1]), [3, 3, 1, 1]);
-    t('scores: a "no records found" card counts the unknown-data company', +cards[4].match(/found(\d+)filings/)[1], 1);
-    p.$('#ct-filter-tier').value = 'b6'; p.$('#ct-filter-tier').dispatchEvent(new p.win.Event('change'));
-    t('scores: filter 6–7 keeps Con Ed and Action Carting only', rowsOf(p).map(r => r[1]).sort(), ['ACTION CARTING ENVIRONMENTAL S', 'CON EDISON']);
-    p.$('#ct-filter-tier').value = 'none'; p.$('#ct-filter-tier').dispatchEvent(new p.win.Event('change'));
-    t('scores: filter "no records found" keeps your unknown-data company', rowsOf(p).map(r => r[1]), ['TINY ONE-OFF']);
-    p.$('#ct-filter-tier').value = ''; p.$('#ct-filter-tier').dispatchEvent(new p.win.Event('change'));
-    p.$('#ct-table th[data-ct="name"]').click();
-    t('scores: clicking a column header overrides the default score sort', rowsOf(p)[0][1], 'ACTION CARTING ENVIRONMENTAL S');
-  }
-
-  // ---- 4c. Calendar: average company score in each day cell (lower right) and per-filing scores in the day popup ----
-  {
-    const none = makePage();
-    await ready(none);
-    none.win.__get('calCursor').setFullYear(2026, 6, 15); none.win.__get('renderCalendar')();
-    t('calendar: no scores file → no day-value badge', none.$$('#cal-grid .cal-score').length, 0);
-
     const p = makePage({ scores: true });
     await ready(p);
-    await until(() => p.win.__get('ctScores') !== null);   // loaded at boot, not just with the Company Tiers tab
-    t('calendar: scores load at boot without opening Company Tiers', p.win.__get('ctScores') !== null, true);
-    p.win.__get('calCursor').setFullYear(2026, 6, 15); p.win.__get('renderCalendar')();
-    const ev = ps => (1 - 0.063) * ps * 136;                       // 1st offense: 25% of the $544 average paid penalty
-    const vals = [[3, 0.99], [2, 0.98], [1, 0.07], [1, 0.97], [2, 0.67]];   // Amazon, Con Ed, Go NY Tours, Action Carting, Tiny + Unknown (no record -> 67%)
-    const dayAvg = vals.reduce((a, [n, ps]) => a + n * ev(ps), 0) / vals.reduce((a, [n]) => a + n, 0);
+    await until(() => p.win.__get('ctScores') !== null);
+    openTab(p);
+    await until(() => p.$$('#ct-table tbody tr').length > 0);
+    const heads = p.$$('#ct-table th').map(th => th.textContent.replace(/[▼▲]/g, '').trim());
+    t('no Score / Est $ per filing / Conf. columns', heads.filter(h => /^(Score|Est \$ \/ filing|Conf)/.test(h)), []);
+    t('no score cards', p.$('#ct-score-stats'), null);
+    t('every company you filed on is still listed', rowsOf(p).some(r => r[1] === 'TINY ONE-OFF'), true);
+  }
+
+  // ---- 4c. truck quality + TruckScore across the site ----
+  {
+    const p = makePage();
+    await ready(p);
+    const G = x => p.win.__get(x);
+    p.win.__get('calCursor').setFullYear(2026, 6, 15); G('renderCalendar()');
+    t('quality: nothing shown until the data file has loaded', p.$$('#cal-grid .tq-chip, #cal-grid .ts-badge').length, 0);
+    p.win.__Q = { paidShare: 0.6769, avgPenalty: { 1: 504.08, 2: 650.53, 3: 837.4 }, aliases: [['CON EDISON', 'CON ED']], companies: { AMAZON: [1000, 990], 'CON EDISON': [500, 100] } };
+    p.win.__H = { lockedThrough: '2026-07-20', score: { '2026-07-20': 97 }, quality: { '2026-07-20': 4.2 }, dayScore: { '2026-07-20': 41 } };
+    G('TQ.tried = true; tqSetData(window.__Q, window.__H)');
+    const q = o => G('truckQuality(' + JSON.stringify(o) + ').score');
+    t('quality: a company that pays beats one that does not', q({ company: 'Amazon' }) > q({ company: 'Con Ed' }), true);
+    t('quality: aliases share one record', q({ company: 'Con Ed' }), q({ company: 'CON EDISON INC' }));
+    t('quality: a filed 3rd is worth more than the same truck as a 1st', q({ company: 'Amazon', description: 'Possible 3rd/subsequent offense.' }) > q({ company: 'Amazon', description: 'idling on 3rd Ave' }), true);
+    t('quality: graded as filed, not by a tier found later', q({ company: 'Amazon', offense: 3 }), q({ company: 'Amazon' }));
+    t('TruckScore: matching a normal day at normal speed is 75', G('tsValue(TS.base + TS.perDS * 50, (TS.base + TS.perDS * 50) / TS.ptsPerHour, 50)'), 75);
+    t('TruckScore: beating the best day by 5 is 100', G('tsValue(TS.base + TS.perDS * 50 + 60, 8, 50)'), 100);
+    t('TruckScore: locked days use the locked number', G("dayTruckScore('2026-07-20', [{}])"), 97);
+    t('TruckScore: a later day waits for its Day Score', G("dayTruckScore('2026-07-21', [{},{},{},{},{}])"), null);
+    G('renderCalendar()');
     const cell = p.$('#cal-grid .cal-cell[data-date="2026-07-20"]');
-    t('calendar: day cell shows the day value = average expected $ per filing (lower right)', (cell.querySelector('.cal-score') || {}).textContent, '$' + Math.round(dayAvg));
+    t('calendar: day cell shows the TruckScore badge', (cell.querySelector('.ts-badge b') || {}).textContent, '97');
+    t('calendar: ...with the badge art', cell.querySelector('.ts-badge img').getAttribute('src'), 'img/truckscore/badge_10.png');
+    t('calendar: ...tinted by it', /rgba\(2[56],\s*153,\s*71/.test(cell.getAttribute('style')), true);
+    t('calendar: ...and the day\'s truck quality', (cell.querySelector('.tq-chip') || {}).textContent, '+4.2');
     cell.click();
     const drill = p.$('#cal-drill');
-    const dtxt = drill.textContent.replace(/\s+/g, '');
-    t('calendar: day popup has a Day Value card', dtxt.includes('DayValue$' + dayAvg.toFixed(2)), true);
-    t('calendar: day popup has a Day Mix card (0% repeat, 56% big cos, 22% small/unknown)', dtxt.includes('DayMix0%repeat') && dtxt.includes('56%bigcos') && dtxt.includes('22%small/unknown'), true);
-    const badges = [...drill.querySelectorAll('.chg-item .tier')].map(e => e.textContent).sort();
-    const fmt = v => '$' + v.toFixed(2);
-    t("calendar: day popup shows each filing's own expected $ (company pay share x tier payout)", badges, [fmt(ev(0.99)), fmt(ev(0.99)), fmt(ev(0.99)), fmt(ev(0.98)), fmt(ev(0.98)), fmt(ev(0.07)), fmt(ev(0.97)), fmt(ev(0.67))].sort());
-    t('calendar: Place Value panel renders with its tables', /Expected \$ \/ filing/.test(p.$('#cal-place-body').textContent) && /Filings \/ hour/.test(p.$('#cal-place-body').textContent), true);
+    t('calendar: day popup has the badge and the mood truck', [!!drill.querySelector('.ts-card .ts-badge'), drill.querySelector('.ts-mood') && drill.querySelector('.ts-mood').getAttribute('src')], [true, 'img/truckscore/mood_10.png']);
+    t('calendar: every filing in the popup shows its truck quality', drill.querySelectorAll('.chg-item .tq-chip').length, drill.querySelectorAll('.chg-item').length);
+    t('day score: calendar cell shows the one the TruckScore was graded against', (cell.querySelector('.dsc') || {}).textContent, 'DS 41');
+    t('day score: day popup has it', /Day Score41/.test(drill.textContent), true);
+    G('renderDashboard(); renderStats()');
+    t('day score: on Last 10 Active Days', p.$('#dash-days').textContent.includes('DS 41'), true);
+    t('top days: ranked by TruckScore', p.$('#stats-topdays-tag').textContent, 'best TruckScores');
+    t('data tab: has a Truck Quality column', G("HOME_COLUMNS.some(c => c.k === '_tq' && !c.extra)"), true);
+    t('month cards: avg TruckScore and Day Score', G("(() => { const P = calPeriodStats(calDayBuckets(appData.merged), k => k === '2026-07-20'); return [P.avgTruckScore, P.avgDayScore].join(); })()"), '97,41');
+    t('day score: on Top Days', p.$('#stats-topdays').textContent.includes('DS 41'), true);
+    t('home: Last 10 Active Days shows the TruckScore', p.$('#dash-days').textContent.includes('97'), true);
+    t('stats: Top Days shows the TruckScore', (p.$('#stats-topdays .ts-badge b') || {}).textContent, '97');
+    t('calendar: Place Value is priced with truck quality', /Truck quality/.test(p.$('#cal-place-body').textContent) || /Not enough/.test(p.$('#cal-place-body').textContent), true);
     t('calendar: the YTD panel is still the very last thing on the tab', p.$$('#tab-calendar .panel').pop().id, 'cal-ytd-panel');
+    // $/hour: evening trucks count toward the day's est but not its hourly rate
+    const st = G("(() => { const real = expectedPayoutFor; expectedPayoutFor = () => 100; const at = h => ({ from: new Date(2026,6,22,h,0), to: new Date(2026,6,22,h,4), rec: {} }); const s = calDayStat('2026-07-22', [at(10), at(20), at(21), at(22)]); expectedPayoutFor = real; return [s.est, s.estMain, s.overtime]; })()");
+    t('$/hour: only main-shift trucks are divided by main-shift hours', st, [400, 100, 3]);
+    // worst companies: a company that defaults and never pays is on the list
+    G(`appData.merged.length = 0;
+       const mk = (co, type, status, n) => { for(let i = 0; i < n; i++) appData.merged.push({ companyNorm: co, company: co, _rowType: type, hearingStatus: status, hearingResult: '', hearingDate: '3/1/2024', clipFrom: '3/1/2023 10:00', dateSubmitted: '3/1/2023', dataset: 'AT', offense: 1 }); };
+       mk('NEVERPAYS', 'none', 'DEFAULTED', 6); mk('GOODCO', 'paid', 'PAID IN FULL', 6); mk('SOMETIMES', 'paid', 'PAID IN FULL', 3); mk('SOMETIMES', 'dismissed', '', 3);
+       renderStats();`);
+    const worst = p.$$('#stats-top-volume .hb').map(e => e.textContent.replace(/\s+/g, ' ').trim());
+    t('worst companies: ranked by how often they pay, unpaid defaults included', [worst.length, /NEVERPAYS.*paid on 0 of 6/.test(worst[0]), /SOMETIMES.*paid on 3 of 6/.test(worst[1])], [2, true, true]);
+    t('forecast vs actual: has the truck quality table', !!p.$('#fc-vsactual #fc-quality'), true);
   }
 
   // ---- 5. built-in snapshot: the tab works instantly with no NYC call at all ----

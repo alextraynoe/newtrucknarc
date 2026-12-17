@@ -18,8 +18,11 @@ def main(out='forecast.json'):
                  'p10_approx': round(lo.get(m, 0), 2), 'p90_approx': round(hi.get(m, 0), 2)} for m, r in mon.iterrows() if r.sum() > 0.5]
     by_year = [{'year': y, 'route': r, 'expected': round(v[0], 2), 'p10': round(v[1], 2), 'p90': round(v[2], 2)} for (r, y), v in R['yearly'].items()]
     st = R['st']
-    tiers = st[(st.route == 'DEP') & ((st.flag_level != st.true_level) | (st.charged_level.notna() & (st.charged_level < st.true_level)))]
-    tiers = tiers[['item_id', 'complaint', 'summons', 'company', 'plate', 'state', 'flag_level', 'true_level', 'charged_level', 'priors_eligible']]
+    # the audit judges against what could have been known on the filming day (known_level); the forecast itself keeps true_level
+    st = st.assign(audit_level=st.known_level, audit_priors=st.priors_known)
+    tiers = st[(st.route == 'DEP') & ((st.flag_level != st.audit_level) | (st.charged_level.notna() & (st.charged_level < st.audit_level)))]
+    tiers = tiers[['item_id', 'complaint', 'summons', 'company', 'plate', 'state', 'flag_level', 'audit_level', 'charged_level', 'audit_priors']]
+    tiers = tiers.rename(columns={'audit_level': 'true_level', 'audit_priors': 'priors_eligible'})
     tiers = tiers.assign(issue=np.select([tiers.flag_level > tiers.true_level, (tiers.flag_level < tiers.true_level) & (tiers.state == 'complaint_pending'),
                                           tiers.charged_level.notna() & (tiers.charged_level < tiers.true_level)],
                                          ['flag higher than priors found', 'unflagged/under-flagged repeat (pending)', 'charged below true offense level'], 'other'))

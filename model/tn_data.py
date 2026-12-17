@@ -29,6 +29,12 @@ def nname(s):
     s = re.sub(r'[^A-Z0-9 ]', ' ', str(s).upper()); s = re.sub(STOP, ' ', s)
     return re.sub(r'\s+', ' ', s).strip()
 def nplate(s): return re.sub(r'[^A-Z0-9]', '', str(s).upper())
+# Same wording rules as the dashboard's detectOffense(): "May be 3rd or subsequent offense", "Possible 3rd/subsequent offense", "2nd offense"… but not "3rd Ave".
+FLAG_RE = {3: r'(?:3rd|third)(?:(?:[\s,]+or[\s,]+|\s*/\s*)subsequent)?[\s\-]*offen[cs]e',
+           2: r'(?:2nd|second)(?:(?:[\s,]+or[\s,]+|\s*/\s*)subsequent)?[\s\-]*offen[cs]e'}
+def flag_levels(desc):
+    d = desc.fillna('').str.lower()
+    return pd.Series(np.select([d.str.contains(FLAG_RE[3]), d.str.contains(FLAG_RE[2])], [3, 2], 1), index=desc.index).astype(int)
 def money(s):
     s = str(s).replace('$', '').replace(',', '').strip()
     try: return float(s)
@@ -71,6 +77,7 @@ def load_citywide(raw=RAW):
     names['nn'] = names.nn if 'nn' in names else names.name.map(nname)
     agg['nn'] = agg.nn if 'nn' in agg else agg.name.map(nname); pl['nn'] = pl.name.map(nname)
     pl['np'] = pl.plate.map(nplate)
+    pl['pstate'] = pl.pstate.fillna('') if 'pstate' in pl else ''
     agg['qend'] = pd.PeriodIndex(agg.q, freq='Q').to_timestamp(how='end').normalize()
     return names, agg, pl, w
 
@@ -123,8 +130,7 @@ def build_items(raw=RAW):
     # ---- features ----
     d = it.desc.str.lower().fillna('')
     for k, v in VEH.items(): it[f'v_{k}'] = d.str.contains(v).astype(int)
-    m = it.desc.str.extract(r'May be (2nd|3rd)', flags=re.I)[0].str.lower()
-    it['flag_level'] = m.map({'2nd': 2, '3rd': 3}).fillna(1).astype(int)
+    it['flag_level'] = flag_levels(it.desc)
     it['dur_min'] = ((it.obs_to - it.obs_from).dt.total_seconds() / 60).clip(0, 120)
     it['sub_delay_d'] = ((it.submitted - it.obs_from).dt.total_seconds() / 86400).clip(0, 60)
     it['obs_date'] = it.obs_from.dt.normalize()
@@ -149,26 +155,34 @@ def build_items(raw=RAW):
     # offense level eligibility from same respondent + same plate priors (citywide + own)
     it['priors_eligible'] = prior_counts(it, pl)
     it['true_level'] = np.minimum(it.priors_eligible + 1, 3)
+    # what could have been flagged: same plate AND state, and the earlier ticket already decided on the day it was filmed
+    it['priors_known'] = prior_counts(it, pl, decided=True)
+    it['known_level'] = np.minimum(it.priors_known + 1, 3)
     it['charged_level'] = it.tva.map(LEVEL_BY_TVA)
     return it, dict(names=names, agg=agg, pl=pl, weather=w, paid=p, req=r)
 
-def prior_counts(it, pl):
-    """# prior §24-163 violations (not dismissed) for same respondent AND same plate, within
+def prior_counts(it, pl, decided=False):
+    """decided=True counts only priors on the same plate state whose hearing was before the filming day.
+    # prior §24-163 violations (not dismissed) for same respondent AND same plate, within
     the lookback window (3y; 2y for offenses before 4/26/2023)."""
     # The OATH respondent is the plate's registered owner, so the same plate within the
     # window implies the same respondent even when your sheet spells the company differently.
-    own = it[(it.summons != '') & it.result.isin(LIABLE | {'DEFAULTED'})][['np', 'obs_from', 'summons']]
-    own = own.rename(columns={'obs_from': 'vdate', 'summons': 'ticket'})
-    cw = pl[pl.res.isin(list(LIABLE | {'DEFAULTED'}))][['np', 'vdate', 'ticket']]
+    own = it[(it.summons != '') & it.result.isin(LIABLE | {'DEFAULTED'})][['np', 'obs_from', 'summons', 'hearing', 'plate_state']]
+    own = own.rename(columns={'obs_from': 'vdate', 'summons': 'ticket', 'hearing': 'hdate', 'plate_state': 'pstate'})
+    cw = pl[pl.res.isin(list(LIABLE | {'DEFAULTED'}))][['np', 'vdate', 'ticket', 'hdate', 'pstate']]
     pri = pd.concat([cw, own]).dropna(subset=['vdate']).drop_duplicates('ticket')
     pri = pri[pri.np.str.len() >= 4]
     g = {k: v.sort_values('vdate') for k, v in pri.groupby('np')}
     out = np.zeros(len(it), int)
-    for i, (pnum, t, tk) in enumerate(zip(it.np, it.obs_from, it.summons)):
+    for i, (pnum, ps, t, tk) in enumerate(zip(it.np, it.plate_state.fillna(''), it.obs_from, it.summons)):
         v = g.get(pnum)
         if v is None or pd.isna(t): continue
         win = pd.Timedelta(days=3 * 365 if t >= WINDOW_CHANGE else 2 * 365)
-        out[i] = ((v.vdate < t.normalize()) & (v.vdate >= t - win) & (v.ticket != tk)).sum()
+        ok = (v.vdate < t.normalize()) & (v.vdate >= t - win) & (v.ticket != tk)
+        if decided:
+            ok &= pd.to_datetime(v.hdate, errors='coerce') < t.normalize()
+            if ps: ok &= (v.pstate == ps) | (v.pstate == '')
+        out[i] = ok.sum()
     return out
 
 # ---- respondent history as of a cutoff ----------------------------------------------
