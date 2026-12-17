@@ -407,6 +407,57 @@
 .sp-mail{white-space:pre-wrap;word-break:break-word;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Menlo,monospace;margin:8px 0}
 .cal-cell .dsc .ds-chip{font-size:.78em;padding:0 6px;margin-left:5px;font-weight:700}
 @media(max-width:560px){.ds-day{font-size:11px}.ds-day .ds-chip{font-size:12px;padding:1px 6px}}
+
+  /* ---- calendar cells: truck count in the middle, Day Score top right, TruckScore bottom right. Sized by the cell's own width. ---- */
+  #cal-grid{gap:7px;}
+  #cal-grid .cal-cell{container-type:inline-size; position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; aspect-ratio:1; padding:7px 8px; border-radius:16px; border:1px solid rgba(15,23,42,.07); font-size:12px;
+    background:linear-gradient(170deg, transparent 50%, rgba(255,255,255,.45) 100%), linear-gradient(var(--tint, transparent), var(--tint, transparent)), #fff; box-shadow:0 1px 2px rgba(15,23,42,.05); transition:transform .14s, box-shadow .14s;}
+  #cal-grid .cal-cell:not(.worked){background:#f6f8fb; box-shadow:none;}
+  #cal-grid .cal-cell[data-day]:hover{transform:translateY(-2px); box-shadow:0 8px 18px rgba(15,23,42,.11);}
+  #cal-grid .cal-cell.selected{box-shadow:0 0 0 2px var(--orange2);}
+  #cal-grid .cal-cell .wx-icon{display:none;}
+  #cal-grid .cal-cell .d{display:flex; align-items:baseline; gap:6px; margin:0; padding-right:27cqw; line-height:1; font-weight:500;}
+  #cal-grid .cal-cell .d b{font-size:13px; color:var(--text);}
+  #cal-grid .cal-cell .wx{font-size:10px; color:var(--dim); font-variant-numeric:tabular-nums; white-space:nowrap;}
+  #cal-grid .cal-cell .dsc{display:contents;}
+  #cal-grid .cal-cell .dsc .ds-badge{display:block; position:absolute; top:4px; right:4px; width:25cqw; max-width:42px; margin:0;}
+  #cal-grid .cal-cell .dsc .ds-lbl{position:absolute; top:5px; right:5px; margin:0;}
+  #cal-grid .cal-cell .hero{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; padding-bottom:4px;}
+  #cal-grid .cal-cell .hero .cnt{font-size:36cqw; font-weight:800; letter-spacing:-.04em; color:var(--text); line-height:.9; font-variant-numeric:tabular-nums;}
+  #cal-grid .cal-cell .hero small{font-size:10px; font-weight:600; color:rgba(15,23,42,.55); margin:1px 0 4px;}
+  #cal-grid .cal-cell .tq-chip{font-size:10.5px;}
+  #cal-grid .cal-cell .info{display:flex; flex-direction:column; gap:1px; line-height:1.2; font-variant-numeric:tabular-nums; white-space:nowrap; padding-right:27cqw; min-height:25cqw; justify-content:flex-end;}
+  #cal-grid .cal-cell .info .rate{font-weight:800;}
+  #cal-grid .cal-cell .info .rate span{display:inline-block; background:rgba(255,255,255,.82); border-radius:99px; padding:0 5px; margin-left:-2px;}
+  #cal-grid .cal-cell .info .hrs{color:var(--blue2); font-weight:600; font-size:11px;}
+  #cal-grid .cal-cell .info .hrs i{font-style:normal; font-weight:500; opacity:.75;}
+  #cal-grid .cal-cell .info .money{font-size:10px; color:rgba(15,23,42,.62);}
+  #cal-grid .cal-cell .ts-mini{display:block; position:absolute; right:4px; bottom:4px; width:25cqw; max-width:42px; margin:0; filter:drop-shadow(0 2px 3px rgba(15,23,42,.22));}
+  #cal-grid .cal-week-total{border-radius:16px; border:1px solid rgba(15,23,42,.07); background:linear-gradient(var(--tint, transparent), var(--tint, transparent)), #fff;}
+  @container (max-width:136px){
+    #cal-grid .cal-cell .info .money, #cal-grid .cal-cell .info .hrs i, #cal-grid .cal-cell .hero small{display:none;}
+    #cal-grid .cal-cell .info .rate, #cal-grid .cal-cell .info .hrs{font-size:9.5px;}
+    #cal-grid .cal-cell .tq-chip{font-size:9px; padding:0 4px; margin-top:2px;}
+  }
+  @container (max-width:112px){
+    #cal-grid .cal-cell .wx, #cal-grid .cal-cell .info, #cal-grid .cal-cell .tq-chip{display:none;}
+  }
+  @media (max-width:860px){
+    #cal-grid .cal-cell{padding:5px 3px; border-radius:11px; aspect-ratio:auto; min-height:62px; align-items:center; gap:3px;}
+    #cal-grid .cal-cell.worked{min-height:118px;}
+    #cal-grid .cal-cell .d{justify-content:center; padding:0;}
+    #cal-grid .cal-cell .d b{font-size:11px;}
+    #cal-grid .cal-cell .dsc .ds-badge{position:relative; top:auto; right:auto; width:66cqw; max-width:32px;}
+    #cal-grid .cal-cell .dsc .ds-lbl{position:static;}
+    #cal-grid .cal-cell .hero{padding:0;}
+    #cal-grid .cal-cell .hero .cnt{font-size:min(58cqw, 34px);}
+    #cal-grid .cal-cell .ts-mini{position:relative; right:auto; bottom:auto; width:66cqw; max-width:32px;}
+  }
+  @media (max-width:640px){
+    #cal-grid, #cal-grid.with-totals, #cal-heads.cal-grid.with-totals{grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px;}
+    #cal-heads .cal-head:last-child{display:none;}
+    #cal-grid .cal-week-total{grid-column:1 / -1; flex-direction:row; justify-content:center; gap:14px; align-items:baseline; padding:5px 8px; border-radius:11px; margin-bottom:6px;}
+  }
 </style>
 </head>
 <body>
@@ -4842,19 +4893,23 @@ function renderCalendar(){
     const key = localDayKey(dateObj);
     const st = spill ? statsForKey(key) : dayStats[key];
     // a day is colored by its TruckScore; days without one (under 5 trucks) stay plain
-    const tint = (st && !spill && st.score != null) ? `style="background:${tsTint(st.score)};"` : '';
+    const tint = (st && !spill && st.score != null) ? `style="--tint:${tsShade(st.score, .58)};"` : '';
     const sel = (key === calSelectedDay) ? ' selected' : '';
     const rate = (st && st.hours > 0) ? Math.round(st.estMain / st.hours) : null;
-    // hours=0 means every sighting that day was after-hours (always true on weekends, since
-    // nothing there counts as "main shift") — showing "0.0h" reads as a data gap, not a fact
-    // worth stating, so show the overtime-truck count instead.
-    const hoursLine = st && st.hours > 0
-      ? `<div class="sub2 hrs">${st.hours.toFixed(1)}h${st.overtime?` +${st.overtime}OT`:''}</div>`
-      : (st && st.overtime ? `<div class="sub2 hrs">${st.overtime} overtime truck${st.overtime===1?'':'s'}</div>` : '');
-    return `<div class="cal-cell${sel}${spill?' spill':''}" data-date="${key}" ${st ? `data-day="${key}"` : ''} ${tint}>
+    // hours=0 means every sighting that day was after-hours (always true on weekends), so show the
+    // overtime-truck count instead of a "0.0h" that reads like a data gap
+    const hours = st && st.hours > 0 ? `${st.hours.toFixed(1)}h${st.overtime ? ` <i>+${st.overtime} OT</i>` : ''}` : (st && st.overtime ? `${st.overtime} OT` : '');
+    return `<div class="cal-cell${sel}${spill?' spill':''}${st?' worked':''}" data-date="${key}" ${st ? `data-day="${key}"` : ''} ${tint}>
       <span class="wx-icon"></span>
-      <div class="d">${dateObj.getDate()}<span class="wx"></span><span class="dsc">${dsBadgeHTML(key, dayScoreFor(key))}</span></div>
-      ${st ? `<div class="cnt">${st.count}${st.quality != null ? ' ' + tqDayChip(st.quality, st.count) : ''}</div>${hoursLine}${rate!=null?`<div class="sub2 rate">$${rate}/hr</div>`:''}<div class="sub2">est ${moneyShort(st.est)}</div><div class="sub2">rec'd ${moneyShort(st.received)}</div>${tsMiniHTML(st.score)}` : ''}
+      <div class="d"><b>${dateObj.getDate()}</b><span class="wx"></span></div>
+      <span class="dsc">${dsBadgeHTML(key, dayScoreFor(key))}</span>
+      ${st ? `<div class="hero"><span class="cnt">${st.count}</span><small>truck${st.count===1?'':'s'}</small>${st.quality != null ? tqDayChip(st.quality, st.count) : ''}</div>
+      <div class="info">
+        ${rate != null ? `<div class="rate"><span style="color:${rateColor(rate)}">$${rate}/hr</span></div>` : ''}
+        ${hours ? `<div class="hrs">${hours}</div>` : ''}
+        <div class="money">est ${moneyShort(st.est)}</div>
+        <div class="money">rec'd ${moneyShort(st.received)}</div>
+      </div>${tsMiniHTML(st.score)}` : ''}
     </div>`;
   };
 
@@ -4884,7 +4939,7 @@ function renderCalendar(){
       const spill = dObj.getMonth() !== m || dObj.getFullYear() !== y;
       weekCells += cellHTML(dObj, spill);
     }
-    cells += weekCells + `<div class="cal-week-total" ${wk.wScore != null ? `style="background:${tsTint(wk.wScore)};"` : ''} title="Week of ${wk.start.toLocaleDateString()}${wk.wScore != null ? ' · average TruckScore ' + wk.wScore : ''} — includes days from adjacent months">
+    cells += weekCells + `<div class="cal-week-total" ${wk.wScore != null ? `style="--tint:${tsShade(wk.wScore, .48)};"` : ''} title="Week of ${wk.start.toLocaleDateString()}${wk.wScore != null ? ' · average TruckScore ' + wk.wScore : ''} — includes days from adjacent months">
       <b>${wk.wCount}</b><span>est ${moneyShort(wk.wEst)}</span><span>rec'd ${moneyShort(wk.wRec)}</span></div>`;
   }
   grid.innerHTML = cells;
@@ -4895,7 +4950,7 @@ function renderCalendar(){
     if(wxToken !== weatherToken) return;
     for(const dk of Object.keys(days)){
       const cell = grid.querySelector(`[data-date="${dk}"] .wx`);
-      if(cell) cell.textContent = ` ${days[dk].hi}°/${days[dk].lo}°`;
+      if(cell) cell.textContent = `${days[dk].hi}°/${days[dk].lo}°`;
       const icon = grid.querySelector(`[data-date="${dk}"] .wx-icon`);
       if(icon) icon.textContent = weatherIcon(days[dk]);
       if(DS.model && days[dk].w){
@@ -5678,6 +5733,22 @@ function tsMiniHTML(v){
 function tsMoodHTML(v){
   if(v == null) return '';
   return `<img class="ts-mood" src="img/truckscore/mood_${String(tsTier(v)).padStart(2, '0')}.png" alt="" loading="lazy">`;
+}
+// calendar shading, on the range TruckScores really use (median 74, bottom 10% under 40, top 10% over 85)
+const TS_SHADE = [[40,[214,48,40]], [55,[240,128,36]], [70,[245,200,30]], [80,[150,190,48]], [90,[22,155,60]]];
+function tsShade(v, a){
+  const S = TS_SHADE, x = Math.min(S[S.length - 1][0], Math.max(S[0][0], v));
+  let i = 0; while(x > S[i + 1][0]) i++;
+  const t = (x - S[i][0]) / (S[i + 1][0] - S[i][0]);
+  return 'rgba(' + S[i][1].map((c, k) => Math.round(c + (S[i + 1][1][k] - c) * t)).join(',') + ',' + a + ')';
+}
+// $/hr text color, on the range of your real days (bottom 10% under $185, median $310, top 10% over $480); dark enough to read
+const RATE_SHADE = [[185,[190,30,30]], [240,[209,84,10]], [310,[168,112,0]], [390,[94,132,14]], [480,[16,128,50]]];
+function rateColor(v){
+  const S = RATE_SHADE, x = Math.min(S[S.length - 1][0], Math.max(S[0][0], v));
+  let i = 0; while(x > S[i + 1][0]) i++;
+  const t = (x - S[i][0]) / (S[i + 1][0] - S[i][0]);
+  return 'rgb(' + S[i][1].map((c, k) => Math.round(c + (S[i + 1][1][k] - c) * t)).join(',') + ')';
 }
 function tsTint(v){
   const stops = [[0.82,0.18,0.18],[0.98,0.82,0.15],[0.10,0.60,0.28]];

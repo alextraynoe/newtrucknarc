@@ -257,7 +257,7 @@ const openTab = p => p.$('[data-tab=tiers]').click();
     const cell = p.$('#cal-grid .cal-cell[data-date="2026-07-20"]');
     t('calendar: day cell shows the TruckScore badge', (cell.querySelector('.ts-mini b') || {}).textContent, '97');
     t('calendar: ...with the badge art', cell.querySelector('.ts-mini img').getAttribute('src'), 'img/truckscore/mini_10.png');
-    t('calendar: ...tinted by it', /rgba\(2[56],\s*153,\s*71/.test(cell.getAttribute('style')), true);
+    t('calendar: ...tinted by it', /rgba\(22,\s*155,\s*60/.test(cell.getAttribute('style')), true);
     t('calendar: ...and the day\'s truck quality', (cell.querySelector('.tq-chip') || {}).textContent, '+4.2');
     cell.click();
     const drill = p.$('#cal-drill');
