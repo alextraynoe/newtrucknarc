@@ -329,15 +329,15 @@ def simulate(st, M, T, n=1000, seed=7, horizon_days=4000):
         L0 = rng.choice(L, (N, n))
         tc = req + L0 + (1 - rho_u)[None, :] * np.maximum(req + L0, 0)
         rq_rows = np.where(rq)[0]; behind = np.zeros((N, n), bool)
-        for i in rq_rows:                     # already in the queue: condition on waiting so far
-            waited = -req[i, 0]
-            cand = L[L > waited]
-            if req[i, 0] <= f0 - 30 or len(cand) == 0:      # passed by the frontier: straggler
+        # Already in the queue: distance behind the frontier / how fast the frontier has actually been
+        # moving. (A flat recent lag put these 20-90 days too early in every backtest, 12/16/2026.)
+        rho_q = np.clip(M['rho'] * rng.uniform(0.85, 1.15, n), 0.3, 1.3)
+        for i in rq_rows:
+            if req[i, 0] <= f0 - 30:                        # passed by the frontier: straggler
                 behind[i] = True
                 tc[i] = np.where(rng.random(n) < 0.8, rng.uniform(30, 270, n), np.nan)
             else:
-                Lc = rng.choice(cand, n)
-                tc[i] = req[i] + Lc + (1 - rho_u) * np.maximum(req[i] + Lc, 0)   # queue keeps slowing
+                tc[i] = max(req[i, 0] - f0, 0) / rho_q + rng.uniform(0, 30, n)
         tc = np.where(behind, tc, np.maximum(tc, 5))
         t_cash = np.where(np.isnan(t_pay), np.nan, tc)
         share = DEP_SHARE

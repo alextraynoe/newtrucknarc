@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TRUCKNARC Pro</title>
+<title>TruckNarc Desktop</title>
+<link rel="icon" type="image/png" href="img/app-icon.png">
+<link rel="apple-touch-icon" href="img/app-icon.png">
 <style>
   :root{
     --bg:#f4f6fa; --panel:#ffffff; --panel2:#f0f3f8; --border:#e2e7f0; --border2:#cdd6e4;
@@ -115,13 +117,6 @@
   .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px;}
   /* Calendar's stat row has 7 cards — pin to exactly 7 columns so it never wraps to a second
      line, instead of auto-fit dropping to fewer columns when the viewport is narrower. */
-  #cal-stats, #cal-ytd-stats{grid-template-columns:repeat(7,1fr); gap:8px;}
-  #cal-stats .stat-card, #cal-ytd-stats .stat-card{padding:10px 10px;}
-  #cal-stats .stat-card .value, #cal-ytd-stats .stat-card .value{font-size:1.2em;}
-  #cal-stats .stat-card .label, #cal-ytd-stats .stat-card .label{font-size:.66em;}
-  #cal-stats .stat-card .sub, #cal-ytd-stats .stat-card .sub{font-size:.66em;}
-  @media (max-width:1100px){ #cal-stats, #cal-ytd-stats{grid-template-columns:repeat(4,1fr);} }
-  @media (max-width:640px){ #cal-stats, #cal-ytd-stats{grid-template-columns:repeat(2,1fr);} }
   .stat-card{
     background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
     padding:14px 16px; box-shadow:var(--shadow);
@@ -458,6 +453,50 @@
     #cal-heads .cal-head:last-child{display:none;}
     #cal-grid .cal-week-total{grid-column:1 / -1; flex-direction:row; justify-content:center; gap:14px; align-items:baseline; padding:5px 8px; border-radius:11px; margin-bottom:6px;}
   }
+
+  h1.brand{display:flex; align-items:center; gap:12px;}
+  h1.brand img{width:44px; height:44px; border-radius:11px; box-shadow:0 2px 8px rgba(15,23,42,.25);}
+  .stat-card .value.egt-range{font-size:1.25em; line-height:1.25;}
+  .ds-title{font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin:0 0 8px 2px;}
+  .ds-day.today{border-color:var(--blue) !important;}
+  .stuff-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px;}
+  .stuff-grid > #dash-queue, .stuff-grid > #dash-stuff-extra{display:contents;}
+  @media (max-width:900px){ .stuff-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+  .cal-statline{display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:6px; margin-bottom:16px;}
+  .cal-statline.ytd{margin-bottom:0;}
+  .cal-statline .stat-card{padding:9px 4px; text-align:center; min-width:0; border-radius:12px; container-type:inline-size;}
+  .cal-statline .stat-card .label{font-size:9px; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .cal-statline .stat-card .value{font-size:clamp(11px, 19cqw, 19px); white-space:nowrap; margin:3px 0 0;}
+  .cal-statline .stat-card .sub{font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;}
+  @media (max-width:1100px){ .cal-statline{grid-template-columns:repeat(6,minmax(0,1fr));} }
+  @media (max-width:640px){ .cal-statline{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  .pie-wrap{display:flex; align-items:center; gap:22px; flex-wrap:wrap; justify-content:center;}
+  .pie{width:210px; height:210px; border-radius:50%; flex:none; box-shadow:0 2px 10px rgba(15,23,42,.12);}
+  .pie-legend{display:flex; flex-direction:column; gap:7px; font-size:.82em; min-width:190px;}
+  .pie-legend b{margin-bottom:3px;}
+  .pie-legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px;}
+  .pie-legend em{font-style:normal; color:var(--dim);}
+  .score-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .score-grid .stat-card{min-height:104px; display:flex; flex-direction:column; justify-content:center;}
+  .hb-track.hb-stack{display:flex;}
+  .hb-track.hb-stack .hb-fill{border-radius:0; min-width:0;}
+  .fva-bar{display:flex; align-items:center; gap:8px;}
+  .fva-bar > div{flex:1; height:12px; border-radius:99px; background:rgba(148,163,184,.16); overflow:hidden;}
+  .fva-bar > div > i{display:block; height:100%; border-radius:99px;}
+  .fva-bar > b{min-width:54px; text-align:right; font-size:.95em;}
+  .cal-top{display:flex; align-items:center; justify-content:center; position:relative; margin:4px 0 12px; min-height:56px;}
+  .cal-nav{display:flex; align-items:center; gap:6px;}
+  .cal-nav select{appearance:none; -webkit-appearance:none; border:1px solid transparent; border-radius:12px; background:rgba(148,163,184,.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 14px; border-color:rgba(148,163,184,.25); cursor:pointer; font-family:inherit; font-size:32px; font-weight:800; color:inherit; padding:6px 34px 6px 12px; text-align:center; text-align-last:center; width:244px;}
+  .cal-nav select:hover{background-color:rgba(148,163,184,.14); border-color:rgba(148,163,184,.3);}
+  .cal-nav #cal-year{font-weight:600; opacity:.6; width:142px;}
+  .cal-nav .btn{font-size:22px; width:48px; height:48px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center;}
+  .cal-side{position:absolute; right:0; display:flex; gap:6px; align-items:center;}
+  .cal-notes{margin:14px 6px 4px; font-size:11px; line-height:1.5; opacity:.6;}
+  .cal-notes p{margin:0 0 5px;}
+  .cal-notes summary{cursor:pointer; font-weight:600; width:max-content;}
+  .cal-notes[open] summary{margin-bottom:8px;}
+  @media(max-width:900px){ .cal-top{flex-direction:column; gap:8px;} .cal-side{position:static;} .cal-nav select{font-size:22px; padding:4px 28px 4px 8px; background-position:right 8px center; width:168px;} .cal-nav #cal-year{width:102px;} .cal-nav .btn{width:40px; height:40px;} }
 </style>
 </head>
 <body>
@@ -466,7 +505,7 @@
   <header>
     <div class="title">
       <div>
-        <h1>🚚 TRUCKNARC Pro</h1>
+        <h1 class="brand"><img src="img/app-icon.png" alt="">TruckNarc Desktop</h1>
       </div>
     </div>
     <div class="actions">
@@ -502,8 +541,7 @@
     <div class="panel ds-panel" id="home-dayscore"></div>
     <div class="panel">
       <h2>Stuff <span class="tag" id="dash-queue-tag"></span></h2>
-      <div id="dash-queue"></div>
-      <div class="grid" id="dash-stuff-extra" style="margin-top:10px; margin-bottom:0;"></div>
+      <div class="stuff-grid"><div id="dash-queue"></div><div id="dash-stuff-extra"></div></div>
     </div>
     <div class="two-col">
       <div class="panel">
@@ -602,7 +640,7 @@
     </div>
     <div class="panel">
       <h2>Requested but Not Yet Paid <span class="tag" id="pendreq-tag">Sorted by longest wait first</span></h2>
-      <p class="desc">Estimated arrival based on how long your <b>recent</b> paid requests took (the lag has drifted a lot over time, so only the latest requests are used).</p>
+      <p class="desc">DEP pays requests in the order they were sent. Each date is how far back in line the request is, at the speed the line has moved over the last year.</p>
       <div class="fc-banner" id="fc-queue-banner" style="display:none"></div>
       <div class="table-wrap"><table id="pending-req-table">
         <thead><tr><th>Dataset</th><th>Summons #</th><th>Company</th><th>Requested</th><th>Expected Amt</th><th>Days Waiting</th><th>Forecasted Payment</th></tr></thead>
@@ -629,15 +667,14 @@
 
   <!-- CALENDAR -->
   <section class="tab-content" id="tab-calendar">
-    <div class="grid" id="cal-stats"></div>
-    <div class="panel">
-      <h2>Hours Worked &amp; Hourly Rate <span class="tag" id="cal-label">This month</span></h2>
-      <p class="desc">Days are bucketed by when incidents actually <b>occurred</b> (the video clip's From timestamp). Hours come from clustering the real From/To spans of <b>main-shift (weekday, 5am-6pm)</b> sightings only — a 1.5hr+ gap starts a new shift, padded 30min each side. Weekend or before-5am/after-6pm sightings don't cluster into hours at all; they're counted separately as "overtime trucks". Each day is colored by its TruckScore, and each week by the average TruckScore of its days. DS is the Day Score: how promising the day was for finding trucks. Click a day for totals and details.</p>
-      <div class="search-row">
-        <button class="btn ghost" id="cal-prev">←</button>
-        <select id="cal-month"></select>
-        <select id="cal-year"></select>
-        <button class="btn ghost" id="cal-next">→</button>
+    <div class="cal-top">
+      <div class="cal-nav">
+        <button class="btn ghost" id="cal-prev" aria-label="Previous month">←</button>
+        <select id="cal-month" aria-label="Month"></select>
+        <select id="cal-year" aria-label="Year"></select>
+        <button class="btn ghost" id="cal-next" aria-label="Next month">→</button>
+      </div>
+      <div class="cal-side">
         <button class="btn ghost" id="cal-today">Today</button>
         <select id="cal-filter-dataset">
           <option value="">All datasets</option>
@@ -646,30 +683,41 @@
           <option value="MBT">Alt</option>
         </select>
       </div>
+      <span id="cal-label" hidden></span>
+    </div>
+    <div class="cal-statline" id="cal-stats"></div>
+    <div class="panel">
       <div class="cal-grid with-totals" id="cal-heads"></div>
       <div class="cal-grid with-totals" id="cal-grid" style="margin-top:6px;"></div>
       <div class="weekday-avg" id="cal-weekday-avg"></div>
       <div class="cal-drill" id="cal-drill" style="display:none;"></div>
     </div>
-    <div class="panel" id="cal-place-panel">
-      <h2>Place Value <span class="tag">what a filing is worth by borough &amp; plate</span></h2>
-      <div id="cal-place-body"></div>
-    </div>
     <div class="panel" id="cal-ytd-panel">
       <h2>Year to Date <span class="tag" id="cal-ytd-label"></span></h2>
-      <div class="grid" id="cal-ytd-stats" style="margin-bottom:0;"></div>
+      <div class="cal-statline ytd" id="cal-ytd-stats"></div>
     </div>
+    <details class="cal-notes">
+      <summary>How this calendar works</summary>
+      <p><b>Which day a truck counts on.</b> The day it was filmed, not the day it was submitted.</p>
+      <p><b>Shifts and days off.</b> A weekday with 4 or more trucks is a shift. A non-holiday weekday with fewer than 4 is a day off.</p>
+      <p><b>Hours and $ / hour.</b> Hours run from your first to last clip between 5am and 6pm on weekdays, plus 30 minutes on each end. A gap over 90 minutes is treated as a break. Weekend, early and late trucks are overtime (OT): they count as trucks but add no hours. $ / hour is the expected money from main-shift trucks divided by those hours, averaged across shifts.</p>
+      <p><b>Scores.</b> TruckScore (bottom right of a day) is how good a day you had. Day Score (top right) is how promising the day was for finding trucks, mostly based on weather (the average up top is every non-holiday weekday, worked or not, plus any holiday or weekend you did work). Quality is how valuable the trucks were, where 1.00 is average, and the +/− under a day's truck count is how far that day's trucks were above or below average.</p>
+      <p><b>Money.</b> Estimated is what the trucks filmed in that period are expected to pay. Received is what they have actually paid so far, so recent months sit near $0 for a long time.</p>
+      <p><b>Colors.</b> Days are shaded by TruckScore, and weeks by the average TruckScore of their days (week totals include days from the neighboring months). The boxes up top are compared with your own past months: green is as good as your best 10%, red is as bad as your worst 10%, and gray means there isn't enough to judge. Trucks and Estimated are compared per available weekday.</p>
+    </details>
   </section>
 
   <!-- STATS -->
   <section class="tab-content" id="tab-stats">
-    <div class="panel">
-      <h2>Success Funnel <span class="tag">Where every filing ends up</span></h2>
-      <div id="stats-funnel"></div>
-    </div>
-    <div class="panel">
-      <h2>Hearings Scoreboard <span class="tag">lifetime, in violation vs dismissed</span></h2>
-      <div id="stats-hearings-scoreboard"></div>
+    <div class="two-col">
+      <div class="panel">
+        <h2>Where Every Filing Ends Up</h2>
+        <div id="stats-funnel"></div>
+      </div>
+      <div class="panel">
+        <h2>Hearings Scoreboard <span class="tag">lifetime</span></h2>
+        <div id="stats-hearings-scoreboard"></div>
+      </div>
     </div>
     <div class="panel">
       <h2>Cohort Funnel by Incident Month <span class="tag">is quality improving?</span></h2>
@@ -678,8 +726,8 @@
     </div>
     <div class="two-col">
       <div class="panel">
-        <h2>Collected by Month <span class="tag">paid + pending, by incident month</span></h2>
-        <p class="desc">Everything each month's incidents have produced or have in the pipeline: actual payments received plus expected amounts on requested rows.</p>
+        <h2>Collected by Month <span class="tag">by incident month</span></h2>
+        <p class="desc"><b style="color:var(--success)">■</b> paid or requested &nbsp; <b style="color:#b7e0c5">■</b> still expected &nbsp; The number is what that month's trucks should bring in altogether.</p>
         <div class="chart-scroll" id="stats-revenue"></div>
       </div>
       <div class="panel">
@@ -985,73 +1033,36 @@
   <div class="modal rules-modal">
     <h3>How This App Works <span class="close-x" data-close="rules-overlay">✕</span></h3>
 
-    <h4>Where the data comes from</h4>
-    <p>One published Google Sheet holds the data: <b>ATNYC</b>, <b>AT</b>, and <b>Alt</b> (per-identity master logs of filed complaints), a <b>Self-Pursue</b> tab, a <b>Disqualification Reasons</b> tab, plus shared <b>Requested</b> and <b>Paid</b> tabs that both carry a <code>Dataset</code> column (spelled inconsistently across tabs — "ATNYC" vs "AT NYC" — so this app normalizes spacing/case before matching).</p>
+    <h4>The money</h4>
+    <p>You get <b>25% of the penalty</b> a company pays, not counting late fees. Cases you pursue at OATH yourself pay <b>50%</b>.</p>
+    <table class="rules-table" style="width:100%; border-collapse:collapse; margin:6px 0;">
+      <tr><th style="text-align:left;"></th><th style="text-align:right;">1st offense</th><th style="text-align:right;">2nd</th><th style="text-align:right;">3rd</th></tr>
+      <tr><td>Pays on time</td><td style="text-align:right;">$87.50</td><td style="text-align:right;">$110</td><td style="text-align:right;">$150</td></tr>
+      <tr><td>Defaults, then pays</td><td style="text-align:right;">$250</td><td style="text-align:right;">$375</td><td style="text-align:right;">$500</td></tr>
+    </table>
+    <p>Anything not paid or requested yet is valued by a forecast that reruns every night and allows for tickets that get dismissed or never paid.</p>
 
-    <h4>Why the app still enriches live from NYC, even though the sheet already has some OATH fields</h4>
+    <h4>Row colors</h4>
     <ul>
-      <li>The sheet's snapshot can go stale — a case can flip from DEFAULTED to PAID IN FULL after the sheet was last refreshed. The app re-checks NYC's public OATH data for every summons number and overwrites the cached record when something changed.</li>
-      <li>Any difference it finds versus the previous snapshot gets logged in the <b>Changes</b> tab — new complaints, hearing-status changes, hearing-result changes, payment-amount changes.</li>
+      <li><b>Green</b> paid · <b>Yellow</b> requested · <b>Purple</b> submitted</li>
+      <li><b>Light blue</b> no hearing date yet</li>
+      <li><b>Pink</b> disqualified · <b>Dark red</b> dismissed</li>
     </ul>
 
-    <h4>How records get merged</h4>
-    <p>Within each identity, rows are joined by <b>Summons Number</b>: master record + matching Paid/Requested entry (filtered to that identity via the Dataset column) + live NYC enrichment. The Home tab then merges all three identities into one sorted, searchable list.</p>
-
-    <h4>Home tab status logic (exact rules from the original app, in priority order)</h4>
+    <h4>Scores</h4>
     <ul>
-      <li>If the complaint's Status field literally says <b>"Submitted"</b>, it's tagged Submitted (purple) — and this blocks the Paid/Requested tags from applying.</li>
-      <li>Otherwise a match in the Paid log makes it <b>Paid</b> (green); else a match in the Requested log makes it <b>Requested</b> (yellow).</li>
-      <li>Then, overriding all of the above: a Hearing Result containing <b>"dismissed"</b> forces <b>Dismissed</b> (dark red, white text); else a Status containing <b>"disqualified"</b> forces <b>Disqualified</b> (red).</li>
-      <li>Finally, at render time: if there's <b>no Hearing Date</b> and the row isn't Disqualified/Dismissed/Submitted, it displays light blue regardless of the above — "no hearing scheduled yet" takes visual precedence over payment status.</li>
-      <li>So the real priority order is: dismissed &gt; disqualified &gt; submitted &gt; paid &gt; requested. Disqualified and dismissed complaints always remain visible and counted.</li>
+      <li><b>Day Score</b> (0–100): how good the weather and calendar are for finding trucks. Cold and hot are good. Mild, rain, weekends and holidays are bad.</li>
+      <li><b>Truck quality</b> (0.1–2.0): how much one truck is likely to be worth, from the company's record of paying and the offense as you filed it. 1.0 is average.</li>
+      <li><b>TruckScore</b> (0–100): how good your day was, for days with 5+ trucks. It compares your trucks and their quality to what that Day Score usually brings, plus a bit for speed. A normal day is 75.</li>
     </ul>
 
-    <h4>The payout rule</h4>
-    <p>DEP pays you <b>25% of the smaller of what the respondent actually paid and the penalty imposed</b>. Late fees are never shared. Normal fines are 1st $350, 2nd $440, 3rd $600; a default raises the penalty to $1,000 / $1,500 / $2,000, but a default paid only partly pays you 25% of that part (a $825 payment is $206.25, not $250). Complaints you pursue at OATH yourself pay <b>50%</b> of the penalty assessed, if the respondent pays.</p>
-    <p>Nothing is owed on an unpaid ticket. For those, the app shows an <b>expected value</b> from a model that runs every night: it allows for the chance DEP never issues, the case is dismissed, or the respondent never pays. If that file is missing or more than 3 days old, the app says so and falls back to its own per-row formula.</p>
-
-    <h4>The Home stat cards</h4>
+    <h4>Good to know</h4>
     <ul>
-      <li><b>Pending Amount</b> — expected payout summed across everything currently in Requested status (asked for, not yet received). Rows with no dollar amount on file assume the standard $87.50.</li>
-      <li><b>Paid + Pending</b> — money in hand plus money actively in the pipeline.</li>
-      <li><b>Estimated Grand Total</b> — money received plus the nightly model's expected money still to come, with its 80% range.</li>
+      <li>Days go by when you filmed the truck, not when you submitted it.</li>
+      <li>Hours are estimated from your clip times. A gap of 90 minutes starts a new shift, and $/hr only counts weekday trucks between 5am and 6pm.</li>
+      <li>DEP pays requests in the order they were sent. Payment dates are estimated from where it is in that line.</li>
+      <li>Refresh reloads your sheets and re-checks tickets with NYC. Anything that moved shows up in Changes.</li>
     </ul>
-
-    <h4>Complaints without a summons yet</h4>
-    <p>Filings DEP hasn't converted into summonses yet (blank Summons Number) are <b>kept and counted</b> — they display light blue with no payout, and they can't match the Paid/Requested logs or NYC data until a summons exists. When one is assigned, the Changes tab logs it as a "Summons Assigned" event.</p>
-
-    <h4>Forecasts use recent data only</h4>
-    <p>Both lags — request→paid and submission→hearing — have gotten dramatically worse over time, so lifetime averages would lowball reality. Forecasted payment dates come from DEP's queue: it pays requests in request-date order, so a newer request is due about one recent wait after it was sent, and one DEP has already passed by more than 30 days is flagged to follow up (without the model file, the old recent-lag method is used); estimated hearing dates (shown in italics for rows with no hearing yet, or as "overdue ~Xd" once the estimate has passed) use your last 50 submission→hearing gaps. Estimates are display-only and never feed the revenue math.</p>
-
-    <h4>How Hours Worked / Hourly Rate is calculated</h4>
-    <p>There's no real clock-in data, so hours are inferred from clip timestamps: a gap of 1.5 hours or more between two clips starts a new "shift." Each shift is padded 30 minutes on either end. Only <b>main-shift</b> sightings (weekdays, 5am-6pm) count toward hours — anything on a weekend or before 5am/after 6pm is pulled out and counted separately as an "overtime truck" instead of being time-clustered. Hourly rate = the <b>estimated</b> payout of that day's main-shift trucks ÷ that day's main-shift hours. (TruckScore counts every truck and every hour, evenings and weekends included.) A handful of source rows have a corrupted clip end-time (a date typo, an AM/PM flip); anything implying more than an hour for a single clip is treated as unreliable for hours math and surfaced in New Money as worth double-checking with DEP, rather than allowed to silently inflate a day's hours.</p>
-
-    <h4>Offense tiers</h4>
-    <p>Repeat offenses raise the fine ($350 / $440 / $600). For <b>money</b>, the tier is the highest of: what the description says ("Possible 3rd/subsequent offense" etc.), the exact amounts charged or paid, and earlier findings on the same plate. For <b>truck quality and TruckScore</b>, it is only what the description said when you filed it.</p>
-
-    <h4>Incident time, not submission time</h4>
-    <p>The calendar and all Stats group by when the violation actually <b>occurred</b> (the clip's From timestamp), falling back to the submission date for old rows without one. The estimated-hearing-date model only trusts months where a majority of filings have actually been reviewed — the few early returns from a mostly-unreviewed month are biased fast and are ignored.</p>
-
-    <h4>What every row is worth</h4>
-    <ul>
-      <li><b>Paid</b> — actual dollars received.</li>
-      <li><b>Requested / NYC shows Paid in Full</b> — full payout. Confirmed money.</li>
-      <li><b>Defaulted, hearing scheduled, or waiting</b> — the nightly model's expected payout for that row.</li>
-      <li><b>Disqualified / dismissed</b> — $0.</li>
-    </ul>
-    <p>If the nightly file is missing or more than 3 days old, the app uses a simpler built-in estimate and shows a badge saying so.</p>
-
-    <h4>Truck quality</h4>
-    <p>Each truck is worth 0.1 to 2.0, where 1.0 is an average truck: the chance the company pays (from its NYC ticket record, starting from the borough and plate state when little is known) times the payout for the offense <b>as you filed it</b>. A day's quality is its trucks added up minus the number of trucks, so 20 trucks worth 26.4 is <b>+6.4</b>. It's the same number the iPhone app shows.</p>
-
-    <h4>TruckScore</h4>
-    <p>How good a day was, 0 to 100, for days with 5+ trucks. The day's points (its trucks' quality added up) are compared with what a day with that Day Score usually brings; matching it is a 75. Working faster or slower than usual moves it by up to 8. From 85 up it's measured against your best day, March 2, 2026, which is a 99. Days through December 15, 2026 are locked.</p>
-
-    <h4>Disqualification reasons</h4>
-    <p>A sixth sheet tab maps Complaint Number → the specific disqualification reason (joined by complaint number, since disqualified filings never get a summons). Disqualified rows show the real reason wherever it appears.</p>
-
-    <h4>Company names</h4>
-    <p>A lookup table maps known messy spellings ("CONSOLIDATED EDISON COMPANY OF NY INC.", "CONED", …) to one canonical name, so search finds all variants of the same real company. The table displays the name exactly as filed; searching matches both the raw and the canonical name.</p>
   </div>
 </div>
 
@@ -2140,7 +2151,7 @@ function categorize(rec){
    shows a badge and falls back to its own per-row formula (legacyPayoutFor). All $ in the file are my payout share. */
 const FC_URL = 'data/forecast.json', FC_MAX_AGE_DAYS = 3, FC_TIMEOUT_MS = 30000;
 const FC_YEARLESS_REQUEST_YEAR = 2025;   // Requested-tab dates with no year ('9/17') sit above the 12/2025 rows
-let FC = null, fcStatus = 'loading', fcIdx = null;
+let FC = null, fcStatus = 'loading', fcIdx = null, fcSettled = false;
 
 function fcValid(d){ return !!(d && d.schema_version === 1 && d.summary && Array.isArray(d.items) && d.queue); }
 function fcSet(data, now){
@@ -2183,6 +2194,7 @@ async function fcLoad(){
     console.warn('forecast not loaded:', e && e.message);
     if(!FC) fcStatus = 'missing';
   }
+  fcSettled = true;
   fcRerender();
   fcLoadHistory();
 }
@@ -2193,11 +2205,37 @@ function fcRequestDate(s){
   const m = String(s || '').trim().match(/^(\d{1,2})\/(\d{1,2})(?=\s*(-|$))/);
   return m ? new Date(FC_YEARLESS_REQUEST_YEAR, +m[1] - 1, +m[2]) : parseDate(s);
 }
+/* How fast DEP's line moves: days of requests it gets through per calendar day, measured from the Paid tab over the last year. */
+let fcSpeedMemo = { src: null, v: null };
+function fcQueueSpeed(){
+  if(fcSpeedMemo.src === appData.merged) return fcSpeedMemo.v;
+  const P = [];
+  for(const r of appData.merged){
+    if(!r._inPaidLog) continue;
+    const rd = fcRequestDate(r.requestedDate), pd = parseDate(r.paidDate);
+    if(rd && pd && pd > rd) P.push([+rd, +pd]);
+  }
+  const frontierAt = T => {   // newest request date that at least 5 payments had reached by T
+    const k = P.filter(x => x[1] <= T).map(x => x[0]).sort((a, b) => b - a);
+    return k.length >= 5 ? k[4] : null;
+  };
+  const now = Date.now(), year = 365 * 86400000, a = frontierAt(now - year), b = frontierAt(now);
+  const v = (a && b && b > a) ? Math.min(1.2, Math.max(0.35, (b - a) / year)) : null;
+  fcSpeedMemo = { src: appData.merged, v };
+  return v;
+}
 function fcQueueEta(reqDate, now){
   const F = fcLive(); if(!F || !reqDate) return null;
   const q = F.queue, front = parseDate(q.frontier_request_date), lags = q.recent_lags_days || [], med = q.recent_lag_days_median;
   const add = d => new Date(reqDate.getTime() + d * 86400000);
-  if(reqDate > front) return { kind: 'ahead', eta: add(med), lo: add(Math.min(...lags)), hi: add(Math.max(...lags)), overdue: add(med) < (now || new Date()) };
+  if(reqDate > front){
+    const speed = fcQueueSpeed(), asOf = parseDate(F.as_of);
+    if(speed && asOf){
+      const at = v => new Date(Math.max(asOf.getTime() + (reqDate - front) / v, reqDate.getTime() + 20 * 86400000));
+      return { kind: 'ahead', eta: at(speed), lo: at(speed * 1.15), hi: at(speed * 0.85), overdue: at(speed) < (now || new Date()), speed };
+    }
+    return { kind: 'ahead', eta: add(med), lo: add(Math.min(...lags)), hi: add(Math.max(...lags)), overdue: add(med) < (now || new Date()) };
+  }
   if((front - reqDate) / 86400000 > 30) return { kind: 'skipped' };
   return { kind: 'next' };
 }
@@ -2207,7 +2245,7 @@ function fcEtaCell(reqDateStr){
   if(e.kind === 'skipped') return '<span class="est overdue">skipped by DEP: follow up</span>';
   if(e.kind === 'next') return '<span class="est" title="DEP has already paid requests dated after this one by less than 30 days">due any time</span>';
   const range = e.lo.toLocaleDateString() + ' – ' + e.hi.toLocaleDateString();
-  return `<span class="est${e.overdue ? ' overdue' : ''}" title="Request date + the recent DEP queue wait. Range from the shortest and longest recent waits.">~${e.eta.toLocaleDateString()}</span><div class="fc-note">${range}</div>`;
+  return `<span class="est${e.overdue ? ' overdue' : ''}" title="${e.speed ? 'How far this request is behind the ones DEP is paying now, at the speed DEP has been getting through them over the last year.' : 'Request date + the recent DEP queue wait.'}">~${e.eta.toLocaleDateString()}</span><div class="fc-note">${range}</div>`;
 }
 
 /* ---- small formatters ---- */
@@ -2233,6 +2271,7 @@ function fcActualByMonth(){
 
 /* ---- Money timeline (Stats) ---- */
 let fcTimelineMode = 'month';
+const FC_TIMELINE_LAST_YEAR = 2030;
 function fcTimelineRows(){
   const F = fcLive(); if(!F) return [];
   const act = fcActualByMonth(), nowK = F.as_of.slice(0, 7);
@@ -2243,33 +2282,41 @@ function fcTimelineRows(){
   }
   const past = [];
   const base = parseDate(F.as_of);
-  for(let i = 12; i >= 1; i--){ const d = new Date(base.getFullYear(), base.getMonth() - i, 1), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); past.push({ key: k, label: k, dep: 0, self: 0, actual: act[k] || 0 }); }
-  return past.concat(F.by_month.map(r => ({ key: r.month, label: r.month, dep: r.dep, self: r.self, p10: r.p10_approx, p90: r.p90_approx, actual: act[r.month] || 0 })));
+  for(let i = 24; i >= 1; i--){ const d = new Date(base.getFullYear(), base.getMonth() - i, 1), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); past.push({ key: k, label: k, dep: 0, self: 0, actual: act[k] || 0 }); }
+  return past.concat(F.by_month.filter(r => +r.month.slice(0, 4) <= FC_TIMELINE_LAST_YEAR).map(r => ({ key: r.month, label: r.month, dep: r.dep, self: r.self, p10: r.p10_approx, p90: r.p90_approx, actual: act[r.month] || 0 })));
 }
 function fcTimelineSVG(rows){
-  const bw = fcTimelineMode === 'year' ? 70 : 18, L = 48, T = 10, H = 250, B = 46, W = Math.max(640, L + 12 + rows.length * bw);
-  const max = Math.max(1, ...rows.map(r => Math.max(r.dep + r.self, r.p90 || 0, r.actual || 0))) * 1.06;
+  if(!rows.length) return '';
+  const year = fcTimelineMode === 'year';
+  const W = 1000, L = 46, R = 8, T = 26, H = 290, B = 46, bw = (W - L - R) / rows.length;
+  const max = Math.max(1, ...rows.map(r => Math.max(r.dep + r.self + (year ? r.actual : 0), r.p90 || 0, r.actual || 0))) * 1.06;
   const y = v => T + (H - T - B) * (1 - v / max);
-  let g = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - 8}" y1="${y(f * max)}" y2="${y(f * max)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(f * max) + 4}" font-size="10" text-anchor="end" fill="var(--dim2)">${fcK(f * max)}</text>`).join('');
+  let g = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(f * max)}" y2="${y(f * max)}" stroke="var(--border)"/><text x="${L - 6}" y="${y(f * max) + 4}" font-size="10.5" text-anchor="end" fill="var(--dim2)">${fcK(f * max)}</text>`).join('');
   const hi = [], lo = [];
+  let nowX = null;
   rows.forEach((r, i) => {
-    const x = L + 6 + i * bw, w = bw * 0.7, cx = x + w / 2, tot = r.dep + r.self;
-    const tip = `${r.label}: forecast ${fcD(tot)}${r.p10 != null ? ' (range ' + fcD(r.p10) + ' – ' + fcD(r.p90) + ')' : ''}${r.actual ? ' · actually received ' + fcD(r.actual) : ''}`;
-    g += `<g><title>${esc(tip)}</title><rect x="${x}" y="${T}" width="${w}" height="${H - T - B}" fill="transparent"/>` +
-      (r.dep ? `<rect x="${x}" y="${y(r.dep)}" width="${w}" height="${y(0) - y(r.dep)}" fill="var(--blue)"/>` : '') +
-      (r.self ? `<rect x="${x}" y="${y(tot)}" width="${w}" height="${y(r.dep) - y(tot)}" fill="var(--orange)"/>` : '') +
-      (r.actual ? `<circle cx="${cx}" cy="${y(r.actual)}" r="3.6" fill="var(--success)" stroke="var(--panel)"/>` : '') + '</g>';
-    if(r.p90 != null){ hi.push(cx + ',' + y(r.p90)); lo.push(cx + ',' + y(r.p10)); }
-    if(fcTimelineMode === 'year' || i % 3 === 0) g += `<text x="${cx}" y="${H - B + 14}" font-size="10" fill="var(--dim)" text-anchor="end" transform="rotate(-40 ${cx} ${H - B + 14})">${esc(fcTimelineMode === 'year' ? r.label : fcMonthLabel(r.label))}</text>`;
+    const x = L + i * bw + bw * 0.14, w = bw * 0.72, cx = x + w / 2, fc = r.dep + r.self;
+    const tip = `${year ? r.label : fcMonthLabel(r.label)}:${r.actual ? ' received ' + fcD(r.actual) : ''}${r.actual && fc ? ' ·' : ''}${fc ? ' expected ' + fcD(fc) : ''}${r.p90 != null ? ' (range ' + fcD(r.p10) + ' – ' + fcD(r.p90) + ')' : ''}`;
+    let base = 0;
+    const seg = (v, color) => { if(!v) return ''; const out = `<rect x="${x}" y="${y(base + v)}" width="${w}" height="${y(base) - y(base + v)}" fill="${color}"/>`; base += v; return out; };
+    g += `<g><title>${esc(tip)}</title><rect x="${x}" y="${T}" width="${w}" height="${H - T - B}" fill="transparent"/>` + seg(r.actual, 'var(--success)') + seg(r.dep, 'var(--blue)') + seg(r.self, 'var(--orange)') + '</g>';
+    if(nowX == null && fc) nowX = L + i * bw;
+    if(r.p90 != null && !year){ hi.push(cx + ',' + y(r.p90)); lo.push(cx + ',' + y(r.p10)); }
+    if(year || (r.label.slice(5) === '01')) g += `<text x="${cx}" y="${H - B + 17}" font-size="11" fill="var(--dim)" text-anchor="middle">${esc(r.label.slice(0, 4))}</text>`;
+    if(year && (fc || r.actual)) g += `<text x="${cx}" y="${y(base) - 6}" font-size="10.5" font-weight="700" fill="var(--text)" text-anchor="middle">${fcK(base)}</text>`;
   });
   if(hi.length > 1) g += `<polyline points="${hi.join(' ')}" fill="none" stroke="var(--dim2)" stroke-dasharray="3 3"/><polyline points="${lo.join(' ')}" fill="none" stroke="var(--dim2)" stroke-dasharray="3 3"/>`;
-  return `<div style="overflow-x:auto"><svg width="${W}" height="${H}" role="img" aria-label="Forecast and actual cash">${g}</svg></div>`;
+  if(nowX != null && !year) g += `<line x1="${nowX}" x2="${nowX}" y1="${T - 8}" y2="${y(0)}" stroke="var(--text)" opacity=".35"/><text x="${nowX - 6}" y="${T - 10}" font-size="10.5" fill="var(--dim)" text-anchor="end">received</text><text x="${nowX + 6}" y="${T - 10}" font-size="10.5" fill="var(--dim)">expected</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Money received and expected">${g}</svg>`;
 }
 function renderMoneyTimeline(){
   const el = document.getElementById('fc-timeline'); if(!el) return;
   if(!fcLive()){ el.innerHTML = `<div class="empty">${esc(fcBadgeText())}</div>`; return; }
+  const F = fcLive();
   const btn = (m, t) => `<button class="btn ${fcTimelineMode === m ? 'orange' : 'ghost'}" data-fc-mode="${m}">${t}</button>`;
-  el.innerHTML = `<div class="search-row">${btn('month', 'Monthly')}${btn('year', 'Yearly')}<span class="fc-note"><b style="color:var(--blue)">■</b> DEP (25%) · <b style="color:var(--orange)">■</b> self-pursue (50%) · <b style="color:var(--success)">●</b> actually received (Paid tab) · dashed = 80% range</span></div>${fcTimelineSVG(fcTimelineRows())}`;
+  const later = F.by_month.filter(r => +r.month.slice(0, 4) > FC_TIMELINE_LAST_YEAR).reduce((t, r) => t + r.total, 0);
+  el.innerHTML = `<div class="search-row">${btn('month', 'Monthly')}${btn('year', 'Yearly')}<span class="fc-note"><b style="color:var(--success)">■</b> received · <b style="color:var(--blue)">■</b> expected from DEP · <b style="color:var(--orange)">■</b> expected from self-pursue${fcTimelineMode === 'month' ? ' · dashed = 80% range' : ''}</span></div>${fcTimelineSVG(fcTimelineRows())}` +
+    (fcTimelineMode === 'month' && later > 500 ? `<p class="note">About ${fcK(later)} more trickles in after ${FC_TIMELINE_LAST_YEAR}.</p>` : '');
 }
 
 /* ---- DEP backlog tracker (Stats) ---- */
@@ -2309,7 +2356,8 @@ async function fcLoadHistory(){
     if(!res.ok) return;
     const names = (await res.json()).filter(n => /^forecast_[\d-]+\.json$/.test(n));
     // weekly sample plus the newest, so this stays a handful of requests as the history grows
-    const pick = names.filter((n, i) => i % 7 === 0 || i === names.length - 1).slice(-30);
+    const every = Math.ceil(names.length / 30);
+    const pick = names.sort().filter((n, i) => i % every === 0 || i === names.length - 1);
     const got = await Promise.all(pick.map(n => fetchWithTimeout('data/history/' + n, FC_TIMEOUT_MS).then(r => r.ok ? r.json() : null).catch(() => null)));
     fcHistory = got.filter(Boolean);
     renderVsActual();
@@ -2335,18 +2383,51 @@ function qualityVsActualHTML(rows, now){
   }
   const have = B.filter(b => b.n);
   if(!have.length) return '';
-  return `<div class="fc-sub">Truck quality vs. what happened <span class="fc-note">(your filings from 18+ months ago)</span></div>
-    <div class="table-wrap"><table class="fc-table" id="fc-quality"><thead><tr><th>Truck quality</th><th>Filings</th><th>Paid so far</th><th>Collected per filing</th></tr></thead><tbody>` +
-    have.map(b => `<tr><td>${b.l}</td><td>${b.n.toLocaleString()}</td><td>${(100 * b.paid / b.n).toFixed(0)}%</td><td>${money(b.usd / b.n)}</td></tr>`).join('') +
+  const maxUsd = Math.max(1, ...have.map(b => b.usd / b.n));
+  const bar = (pct, color, text) => `<div class="fva-bar"><div><i style="width:${pct}%; background:${color};"></i></div><b>${text}</b></div>`;
+  return `<div class="fc-sub">Do better trucks actually pay more? <span class="fc-note">(your filings from 18+ months ago)</span></div>
+    <div class="table-wrap"><table class="fc-table" id="fc-quality"><thead><tr><th>Truck quality</th><th>Filings</th><th style="width:34%">Paid so far</th><th style="width:34%">Collected per filing</th></tr></thead><tbody>` +
+    have.map(b => `<tr><td>${b.l}</td><td>${b.n.toLocaleString()}</td><td>${bar(100 * b.paid / b.n, 'var(--success)', (100 * b.paid / b.n).toFixed(0) + '%')}</td><td>${bar(100 * (b.usd / b.n) / maxUsd, 'var(--orange2)', money(b.usd / b.n))}</td></tr>`).join('') +
     `</tbody></table></div><p class="note">Company pay rates include some of these same tickets, so this flatters the score a little.</p>`;
+}
+/* How the nightly grand total has moved: every saved run, with its 80% range. */
+function fcDriftSVG(history, F){
+  const by = new Map();
+  for(const s of history.concat(F ? [F] : [])){ const m = s.summary; if(s.as_of && m && m.expected_total) by.set(s.as_of, { d: s.as_of, t: m.expected_total + (m.received_to_date || 0), lo: m.p10 + (m.received_to_date || 0), hi: m.p90 + (m.received_to_date || 0) }); }
+  const rows = [...by.values()].sort((a, b) => a.d.localeCompare(b.d));
+  if(rows.length < 2) return '';
+  const W = 1000, H = 230, L = 52, R = 56, T = 16, B = 30;
+  const t0 = +parseDate(rows[0].d), t1 = +parseDate(rows[rows.length - 1].d);
+  let min = Math.min(...rows.map(r => r.lo)), max = Math.max(...rows.map(r => r.hi)); const pad = (max - min) * 0.12 || 1; min -= pad; max += pad;
+  const x = r => L + (W - L - R) * (t1 > t0 ? (parseDate(r.d) - t0) / (t1 - t0) : .5), y = v => T + (H - T - B) * (1 - (v - min) / (max - min));
+  const P = k => rows.map(r => x(r).toFixed(1) + ',' + y(r[k]).toFixed(1));
+  let g = [0, .5, 1].map(f => { const v = min + f * (max - min); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${L - 7}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="var(--dim2)">${fcK(v)}</text>`; }).join('');
+  g += `<polygon points="${P('hi').join(' ')} ${P('lo').reverse().join(' ')}" fill="var(--orange)" opacity=".14"/><polyline points="${P('t').join(' ')}" fill="none" stroke="var(--orange2)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  rows.forEach(r => { g += `<circle cx="${x(r)}" cy="${y(r.t)}" r="4" fill="var(--orange2)" stroke="var(--panel)" stroke-width="1.5"><title>${esc(r.d)}: ${fcD(r.t)} (range ${fcD(r.lo)} – ${fcD(r.hi)})</title></circle>`; });
+  const lab = d => { const p = d.split('-'); return FC_MON[+p[1] - 1] + ' ' + (+p[2]); };
+  const last = rows[rows.length - 1];
+  g += `<text x="${L}" y="${H - 8}" font-size="11" fill="var(--dim)">${lab(rows[0].d)}</text><text x="${W - R}" y="${H - 8}" font-size="11" text-anchor="end" fill="var(--dim)">${lab(last.d)}</text><text x="${x(last) + 8}" y="${y(last.t) + 4}" font-size="12" font-weight="700" fill="var(--text)">${fcK(last.t)}</text>`;
+  return `<div class="fc-sub">The grand total forecast, night by night <span class="fc-note">(shaded = 80% range)</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Forecast grand total over time">${g}</svg>`;
+}
+/* This month so far against what the first run of the month expected for it. */
+function fcThisMonthHTML(history, actual, F, today){
+  if(!F) return '';
+  const k = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+  const first = history.concat([F]).filter(s => (s.as_of || '').slice(0, 7) === k).sort((a, b) => a.as_of.localeCompare(b.as_of))[0];
+  const row = first && (first.by_month || []).find(r => r.month === k);
+  if(!row) return '';
+  const got = actual[k] || 0, max = Math.max(got, row.total, 1);
+  const line = (label, v, color) => `<div class="hb"><div class="hb-label">${label}</div><div class="hb-track"><div class="hb-fill" style="width:${Math.max(1.5, v / max * 100)}%; background:${color};"></div></div><div class="hb-val">${fcD(v)}</div></div>`;
+  return `<div class="fc-sub">${FC_MON[today.getMonth()]}: predicted vs. received so far</div>` + line('Predicted ' + FC_MON[+first.as_of.slice(5, 7) - 1] + ' ' + (+first.as_of.slice(8, 10)), row.total, 'var(--blue)') + line('Received', got, 'var(--success)');
 }
 function renderVsActual(){
   const host = document.getElementById('fc-vsactual'); if(!host) return;
-  host.innerHTML = '<div></div>' + qualityVsActualHTML(appData.merged || [], Date.now());
-  const el = host.firstElementChild;
-  const rows = fcVsActualRows(fcHistory, fcActualByMonth(), new Date());
-  if(!rows.length){ el.innerHTML = `<div class="empty">Builds up on its own: the first comparison appears once a month that a snapshot predicted has ended. ${fcHistory.length} snapshot${fcHistory.length === 1 ? '' : 's'} so far.</div>`; return; }
-  el.innerHTML = '<div class="table-wrap"><table class="fc-table"><thead><tr><th>Month</th><th>Actually received</th><th>First prediction</th><th>Latest prediction</th></tr></thead><tbody>' +
+  const F = fcLive(), actual = fcActualByMonth();
+  host.innerHTML = fcDriftSVG(fcHistory, F) + fcThisMonthHTML(fcHistory, actual, F, new Date()) + '<div></div>' + qualityVsActualHTML(appData.merged || [], Date.now());
+  const el = [...host.children].find(c => c.tagName === 'DIV' && !c.className && !c.innerHTML);
+  const rows = fcVsActualRows(fcHistory, actual, new Date());
+  if(!rows.length){ el.innerHTML = `<p class="note">Month-by-month scoring starts once a month the model predicted has fully ended. ${fcHistory.length} nightly run${fcHistory.length === 1 ? '' : 's'} saved so far.</p>`; return; }
+  el.innerHTML = '<div class="fc-sub">Finished months</div><div class="table-wrap"><table class="fc-table"><thead><tr><th>Month</th><th>Actually received</th><th>First prediction</th><th>Latest prediction</th></tr></thead><tbody>' +
     rows.map(r => { const a = r.preds.slice().sort((x, y) => x.as_of.localeCompare(y.as_of)), f = a[0], l = a[a.length - 1]; return `<tr><td>${fcMonthLabel(r.month)}</td><td>${fcD(r.actual)}</td><td>${fcD(f.total)} <span class="fc-note">(${esc(f.as_of)})</span></td><td>${fcD(l.total)} <span class="fc-note">(${esc(l.as_of)})</span></td></tr>`; }).join('') + '</tbody></table></div>';
 }
 
@@ -2827,9 +2908,14 @@ async function enrichFromNYCBatch(batch){
   const res = await fetchWithTimeout(url, ENRICH_TIMEOUT_MS);
   if(!res.ok) throw new Error('HTTP ' + res.status);
   const apiRows = await res.json();
+  const prevBySummons = new Map();
+  for(const r of (appData.merged || [])) if(r.summons && r._nycHearingDate) prevBySummons.set(r.summons, r);
   for(const row of apiRows){
     const rec = batch.find(r => r.summons === row.ticket_number);
     if(!rec) continue;
+    const old = prevBySummons.get(rec.summons);
+    if(nycRowIsOlder(row, old, Date.now())){ applyLastNYC(rec, old); continue; }
+    if(row.hearing_date){ rec._nycHearingDate = row.hearing_date; rec._nycSeenAt = Date.now(); }
     if(row.hearing_status) rec.hearingStatus = row.hearing_status;
     if(row.hearing_result) rec.hearingResult = row.hearing_result;
     if(row.compliance_status) rec.complianceStatus = row.compliance_status;
@@ -2840,6 +2926,19 @@ async function enrichFromNYCBatch(batch){
     rec.payout = payoutFor(rec);
     rec._liveConfirmed = true; // this row's fields came from an actual NYC check this refresh, not just the sheet's raw column
   }
+}
+/* Socrata serves this dataset from replicas that aren't in sync: the same query returns an old copy of a ticket or the current
+   one at random (12/16/2026, 000938829R: 6 of 8 said DEFAULTED / hearing Dec 9, 2 said ADJOURNED / hearing Feb 23), which logged a
+   fake change on every refresh. An answer with an earlier hearing date than one already seen is the old copy. It only holds for a
+   week, so a hearing that really is moved earlier still comes through. */
+const NYC_OLDER_HOLD_MS = 7 * 86400000;
+function nycRowIsOlder(row, old, now){
+  return !!(old && old._nycHearingDate && row.hearing_date && row.hearing_date < old._nycHearingDate && now - (old._nycSeenAt || 0) < NYC_OLDER_HOLD_MS);
+}
+function applyLastNYC(rec, old){
+  for(const f of ['hearingStatus', 'hearingResult', 'complianceStatus', 'paidAmount', 'violationAmount', 'penaltyImposed', 'balanceDue', '_nycHearingDate', '_nycSeenAt']) rec[f] = old[f];
+  rec._liveConfirmed = true;
+  rec.payout = payoutFor(rec);
 }
 /* Socrata's bulk dataset has been slow/flaky for days at a time (6–11s per request, outright 503s),
    and the ~45 batches used to run strictly one after another with no ceiling — a refresh could take
@@ -2902,15 +3001,7 @@ function carryForwardFailedEnrichment(merged){
     const old = prevMap.get(diffKey(rec));
     delete rec._enrichFailed;
     if(!old || !old._liveConfirmed) continue;
-    rec._liveConfirmed = true;
-    rec.hearingStatus = old.hearingStatus;
-    rec.hearingResult = old.hearingResult;
-    rec.complianceStatus = old.complianceStatus;
-    rec.paidAmount = old.paidAmount;
-    rec.violationAmount = old.violationAmount;
-    rec.penaltyImposed = old.penaltyImposed;
-    rec.balanceDue = old.balanceDue;
-    rec.payout = payoutFor(rec);
+    applyLastNYC(rec, old);
   }
 }
 
@@ -4008,7 +4099,8 @@ function renderNewMoney(){
   document.getElementById('pendreq-tag').textContent = `${money(totalExpected)} expected · sorted by longest wait first`;
 
   const ban = document.getElementById('fc-queue-banner');
-  if(ban){ const F = fcLive(); ban.style.display = F ? '' : 'none'; if(F) ban.textContent = 'DEP has paid requests dated through ' + F.queue.frontier_request_date + '; typical wait ' + Math.round(F.queue.recent_lag_days_median) + ' days.'; }
+  if(ban){ const F = fcLive(); ban.style.display = F ? '' : 'none'; if(F){ const sp = fcQueueSpeed(), d = parseDate(F.queue.frontier_request_date);
+    ban.textContent = 'DEP is paying requests from ' + d.toLocaleDateString(undefined, {month:'short', day:'numeric'}) + (sp ? ', and gets through about ' + Math.round(sp * 30) + ' days of requests a month.' : '.'); } }
   const tbody2 = document.querySelector('#pending-req-table tbody');
   tbody2.innerHTML = pendingReq.map(r => {
     let forecastCell = '—';
@@ -4033,7 +4125,9 @@ function renderNewMoney(){
     <div class="stat-card"><div class="label">New Money Available</div><div class="value success">${nm.count}</div>${nmSP.length ? `<div class="sub">${nmSP.length} self-pursued</div>` : ''}</div>
     <div class="stat-card"><div class="label">Est. Value</div><div class="value orange">${money(nm.value)}</div></div>
     <div class="stat-card"><div class="label">Pending Requests</div><div class="value blue">${pendingReq.length}</div><div class="sub">${money(totalExpected)} expected</div></div>
-    <div class="stat-card" title="Median lag of completed payments is stale here — it only sees requests that already finished, so it can't reflect a pipeline that keeps getting slower. This instead uses the current (still-accruing) wait of requests already past that ${Math.round(avgLag)}d benchmark."><div class="label">Current Payment Lag</div><div class="value blue">${curLag.days.toFixed(0)} days</div><div class="sub">${curLag.n ? `median wait among ${curLag.n} requests already past the ${Math.round(avgLag)}d benchmark` : `not enough overdue requests yet — falling back to the ${payLag.n}-request historical median`}</div></div>
+    ${(() => { const t = new Date(), e = fcQueueEta(new Date(t.getFullYear(), t.getMonth(), t.getDate())); return e && e.speed
+      ? `<div class="stat-card"><div class="label">A Request Sent Today Pays</div><div class="value blue">~${e.eta.toLocaleDateString(undefined, {month:'short', year:'numeric'})}</div><div class="sub">about ${Math.round((e.eta - t) / 86400000 / 30.44)} months, at DEP's current pace</div></div>`
+      : `<div class="stat-card"><div class="label">Current Payment Lag</div><div class="value blue">${curLag.days.toFixed(0)} days</div></div>`; })()}
   `;
 }
 
@@ -4793,34 +4887,130 @@ function calPeriodStats(byDay, inPeriod){
   const scored = keys.filter(k => P.dayStats[k].score != null);
   P.scoredDays = scored.length;
   P.avgTruckScore = mean(scored.map(k => P.dayStats[k].score));
-  P.avgDayScore = mean(scored.map(k => dayScoreFor(k)).filter(v => v != null));
+  P.avgDayScore = mean(calDayScoreValues(byDay, inPeriod));
   const graded = keys.filter(k => P.dayStats[k].quality != null), gradedTrucks = graded.reduce((n,k)=>n+P.dayStats[k].count,0);
   P.qualityPerTruck = gradedTrucks ? 1 + graded.reduce((s,k)=>s+P.dayStats[k].quality,0)/gradedTrucks : null;
   P.activeDayKeys = Object.keys(P.dayStats).filter(k => !isWeekendKey(k));
+  // Days off: weekdays that weren't a holiday and didn't reach a shift (4+ trucks), from the first filming day ever through yesterday
+  P.daysOff = 0;
+  const firstKey = Object.keys(byDay).sort()[0];
+  if(firstKey){
+    const todayK = localDayKey(new Date()), f = firstKey.split('-').map(Number);
+    for(const d = new Date(f[0], f[1] - 1, f[2]); localDayKey(d) < todayK; d.setDate(d.getDate() + 1)){
+      const k = localDayKey(d);
+      if(inPeriod(k) && !(byDay[k] && byDay[k].length >= 4) && spIsBusinessDay(d)) P.daysOff++;
+    }
+  }
   const qualifying = P.activeDayKeys.filter(k => P.dayStats[k].count > 3);
   P.avgTrucksPerDay = qualifying.length ? qualifying.reduce((s,k)=>s+P.dayStats[k].count,0)/qualifying.length : null;
   const rateDays = qualifying.filter(k => P.dayStats[k].hours > 0);
   P.avgHourlyRate = rateDays.length ? rateDays.reduce((s,k)=>s+P.dayStats[k].estMain/P.dayStats[k].hours,0)/rateDays.length : null;
   return P;
 }
-// `ly` = the same period a year earlier ({filings, received}); `word` = "Month" | "Year".
-function calStatCardsHTML(P, ly, lyLabel, word){
+/* What each stat should look like, from your own finished months (8+ shifts): a number at your bottom 10% of months is red, at your
+   top 10% is green. Counts are compared per available weekday, so a half-finished month or a whole year reads fairly. */
+function calMetrics(P){
+  const shifts = P.activeDayKeys.filter(k => P.dayStats[k].count >= 4).length, avail = shifts + P.daysOff;
+  return { shifts, ts: P.avgTruckScore, ds: P.avgDayScore, q: P.qualityPerTruck,
+    trucks: avail ? P.filings / avail : null, worked: avail ? shifts / avail : null, off: avail ? P.daysOff / avail : null,
+    hours: shifts ? P.hours / shifts : null, perDay: P.avgTrucksPerDay, rate: P.avgHourlyRate, est: avail ? P.est / avail : null };
+}
+function calExpectations(byDay){
+  const nowK = localDayKey(new Date()).slice(0, 7), vals = {};
+  for(const m of new Set(Object.keys(byDay).map(k => k.slice(0, 7)))){
+    if(m >= nowK) continue;
+    const x = calMetrics(calPeriodStats(byDay, k => k.startsWith(m)));
+    if(x.shifts < 8) continue;
+    for(const f of Object.keys(x)) if(x[f] != null) (vals[f] = vals[f] || []).push(x[f]);
+  }
+  const out = {};
+  for(const f of Object.keys(vals)){
+    const a = vals[f].sort((x, y) => x - y), at = q => a[Math.round(q * (a.length - 1))];
+    if(a.length >= 3 && at(.9) > at(.1)) out[f] = [at(.1), at(.9)];
+  }
+  return out;
+}
+const CAL_GRAY = ' style="background:rgba(148,163,184,.13); border-color:rgba(148,163,184,.30);"';
+const CAL_SHADE = [[214,48,40], [240,128,36], [245,200,30], [150,190,48], [22,155,60]];
+function calShade(v, range, lowIsGood){
+  if(v == null || !range) return CAL_GRAY;
+  let t = Math.min(1, Math.max(0, (v - range[0]) / (range[1] - range[0])));
+  if(lowIsGood) t = 1 - t;
+  const x = t * (CAL_SHADE.length - 1), i = Math.min(CAL_SHADE.length - 2, Math.floor(x));
+  const c = CAL_SHADE[i].map((n, k) => Math.round(n + (CAL_SHADE[i + 1][k] - n) * (x - i))).join(',');
+  return ` style="background:rgba(${c},.20); border-color:rgba(${c},.50);"`;
+}
+// `ly` = the same period a year earlier ({filings, received}). One line of cells; the detail is in each cell's tooltip.
+function calStatCardsHTML(P, ly, lyLabel, E){
+  const M = calMetrics(P), has = M.shifts >= 3, sh = (f, low) => has ? calShade(M[f], E[f], low) : CAL_GRAY;
   const n0 = v => v != null ? Math.round(v) : '—';
-  return `
-    <div class="stat-card"><div class="label">Avg TruckScore</div><div class="value blue">${n0(P.avgTruckScore)}</div><div class="sub">${P.scoredDays} scored day${P.scoredDays===1?'':'s'}</div></div>
-    <div class="stat-card"><div class="label">Avg Day Score</div><div class="value blue">${n0(P.avgDayScore)}</div><div class="sub">on those same days</div></div>
-    <div class="stat-card"><div class="label">Truck Quality</div><div class="value blue">${P.qualityPerTruck != null ? P.qualityPerTruck.toFixed(2) : '—'}</div><div class="sub">per truck · 1.00 is average</div></div>
-    <div class="stat-card"><div class="label">Incidents</div><div class="value blue">${P.filings}</div><div class="sub">vs ${ly.filings} in ${lyLabel}</div></div>
-    <div class="stat-card"><div class="label">Active Days</div><div class="value blue">${P.activeDayKeys.length}</div><div class="sub">weekdays only</div></div>
-    <div class="stat-card"><div class="label">Hours Worked</div><div class="value blue">${P.hours.toFixed(1)}</div><div class="sub">main shift only${P.overtime?` · ${P.overtime} overtime trucks`:''}</div></div>
-    <div class="stat-card"><div class="label">Avg Trucks / Day Worked</div><div class="value blue">${P.avgTrucksPerDay!=null?P.avgTrucksPerDay.toFixed(1):'—'}</div><div class="sub">weekdays with 4+ trucks only</div></div>
-    <div class="stat-card"><div class="label">Avg Hourly Rate</div><div class="value orange">${P.avgHourlyRate!=null?'$'+P.avgHourlyRate.toFixed(0)+'/hr':'—'}</div><div class="sub">main-shift est. payout ÷ main-shift hours</div></div>
-    <div class="stat-card"><div class="label">Estimated From ${word}</div><div class="value orange">${money(P.est)}</div><div class="sub">offense-aware expected payouts</div></div>
-    <div class="stat-card"><div class="label">Received So Far</div><div class="value success">${money(P.received)}</div><div class="sub">incl. requested (as good as paid) · vs ${money(ly.received)} in ${lyLabel} · ${P.est>0 ? (P.received/P.est*100).toFixed(0)+'% of est.' : '—'}</div></div>
-  `;
+  const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+  const c = (label, cls, v, tip, sub, shade) => `<div class="stat-card"${shade || ''} title="${esc(tip)}"><div class="label">${label}</div><div class="value ${cls}">${v}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>`;
+  return [
+    c('TruckScore', 'blue', n0(P.avgTruckScore), `Average of ${P.scoredDays} scored day${P.scoredDays===1?'':'s'}`, '', sh('ts')),
+    c('Day Score', 'blue', n0(P.avgDayScore), 'Average of every non-holiday weekday, plus any holiday or weekend you worked', '', calShade(M.ds, E.ds)),
+    c('Quality', 'blue', P.qualityPerTruck != null ? P.qualityPerTruck.toFixed(2) : '—', 'Truck quality per truck. 1.00 is average.', '', sh('q')),
+    c('Incidents', 'blue', P.filings.toLocaleString(), `${ly.filings} in ${lyLabel}`, `vs ${ly.filings.toLocaleString()}`, sh('trucks')),
+    c('Days Worked', 'blue', P.activeDayKeys.filter(k => P.dayStats[k].count >= 4).length, 'Weekdays with a shift (4+ trucks)', '', sh('worked')),
+    c('Days Off', 'blue', P.daysOff, 'Weekdays that were not a holiday and had fewer than 4 trucks', '', sh('off', true)),
+    c('Hours', 'blue', Math.round(P.hours).toLocaleString(), `Main shift only${P.overtime ? ` · ${P.overtime} overtime trucks` : ''}`, '', sh('hours')),
+    c('Trucks / Day', 'blue', P.avgTrucksPerDay != null ? P.avgTrucksPerDay.toFixed(1) : '—', 'Weekdays with 4+ trucks only', '', sh('perDay')),
+    c('$ / Hour', 'orange', P.avgHourlyRate != null ? usd(P.avgHourlyRate) : '—', 'Main-shift estimated payout ÷ main-shift hours', '', sh('rate')),
+    c('Estimated', 'orange', usd(P.est), 'Offense-aware expected payouts', '', sh('est')),
+    c('Received', 'success', usd(P.received), `Including requested. ${usd(ly.received)} in ${lyLabel}${P.est > 0 ? ` · ${(P.received/P.est*100).toFixed(0)}% of estimated` : ''}`, `vs ${usd(ly.received)}`, CAL_GRAY)
+  ].join('');
 }
 
+/* Day Scores a period's average is over: every non-holiday weekday so far, worked or not (the days still happened),
+   plus any holiday or weekend that was actually worked (4+ trucks). */
+function calDayScoreValues(byDay, inPeriod){
+  const today = localDayKey(new Date()), out = [];
+  for(const d = new Date(2022, 0, 1); localDayKey(d) <= today; d.setDate(d.getDate() + 1)){
+    const k = localDayKey(d);
+    if(!inPeriod(k)) continue;
+    const worked = !!byDay[k] && byDay[k].length >= 4;
+    if(!worked && (k === today || !spIsBusinessDay(d))) continue;
+    const v = dayScoreFor(k);
+    if(v != null) out.push(v);
+  }
+  return out;
+}
+/* Day Scores for every past day, from one weather-archive request (then only the new days), kept in localStorage. */
+const LS_DAYSCORES_ALL = 'truckNarcDayScoresAll';
+let calDayScoreHistoryTried = false;
+async function calLoadDayScoreHistory(){
+  if(calDayScoreHistoryTried) return;
+  calDayScoreHistoryTried = true;
+  try{
+    let c = null;
+    try{ c = JSON.parse(localStorage.getItem(LS_DAYSCORES_ALL) || 'null'); }catch(e){}
+    if(!c || !c.s) c = { through: '', s: {} };
+    const end = new Date(); end.setDate(end.getDate() - 6);
+    const endK = localDayKey(end);
+    let start = '2022-01-01';
+    if(c.through){ const p = c.through.split('-').map(Number); start = localDayKey(new Date(p[0], p[1] - 1, p[2] + 1)); }
+    if(start <= endK){
+      if(!DS.model){ const r = await fetchWithTimeout('data/day_score_model.json?v=6', 20000); if(r.ok) DS.model = await r.json(); }
+      if(!DS.model) return;
+      const res = await fetchWithTimeout('https://archive-api.open-meteo.com/v1/archive?latitude=40.7128&longitude=-74.006&start_date=' + start + '&end_date=' + endK + '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max,weathercode&hourly=precipitation&temperature_unit=fahrenheit&timezone=America%2FNew_York', 30000);
+      if(res.ok){
+        const j = await res.json(), dl = j.daily || {}, rain = dsWorkRain((j.hourly || {}).time, (j.hourly || {}).precipitation || []);
+        (dl.time || []).forEach((d, i) => {
+          const hi = dl.temperature_2m_max[i], lo = dl.temperature_2m_min[i];
+          if(hi == null || lo == null) return;
+          const wr = rain[d] || { hours: 0, mm: 0 };
+          const r = dsScoreDay(DS.model, { date: d, tmaxF: hi, tminF: lo, precipMM: dl.precipitation_sum[i] || 0, snowCM: dl.snowfall_sum[i] || 0, windKmh: dl.windspeed_10m_max[i] || 0, rainHours: wr.hours, workMM: wr.mm, code: dl.weathercode[i] });
+          if(r){ c.s[d] = r.score; if(d > c.through) c.through = d; }
+        });
+        try{ localStorage.setItem(LS_DAYSCORES_ALL, JSON.stringify(c)); }catch(e){}
+      }
+    }
+    for(const k in c.s) if(TQ.ds[k] == null) TQ.ds[k] = c.s[k];
+    renderCalendar();
+  }catch(e){ console.warn('Day Score history not loaded:', e && e.message); }
+}
 function renderCalendar(){
+  calLoadDayScoreHistory();
   const dsFilter = document.getElementById('cal-filter-dataset').value;
   let rows = appData.merged.slice();
   if(dsFilter) rows = rows.filter(r => normalizeDS(r.dataset) === normalizeDS(dsFilter));
@@ -4849,6 +5039,7 @@ function renderCalendar(){
     received: lastYearKeys.reduce((n,k)=>n+byDayAll[k].reduce((s2,x)=>s2+calReceivedFor(x.rec),0),0)
   };
   const MP = calPeriodStats(byDayAll, k => k.startsWith(monthPrefix));
+  const calExpect = calExpectations(byDayAll);
   const dayStats = MP.dayStats;
 
   document.getElementById('cal-label').textContent = calCursor.toLocaleString(undefined,{month:'long', year:'numeric'});
@@ -4862,7 +5053,7 @@ function renderCalendar(){
   for(let yy=maxY; yy>=minY; yy--) yOpts += `<option value="${yy}"${yy===y?' selected':''}>${yy}</option>`;
   yearSel.innerHTML = yOpts;
   const lyLabel = calCursor.toLocaleString(undefined,{month:'short'}) + ' ' + (y-1);
-  document.getElementById('cal-stats').innerHTML = calStatCardsHTML(MP, ly, lyLabel, 'Month');
+  document.getElementById('cal-stats').innerHTML = calStatCardsHTML(MP, ly, lyLabel, calExpect);
 
   // Year to date for whatever year the calendar is on — through today for the current year, the whole
   // year for a past one — against the same stretch of the year before.
@@ -4877,8 +5068,7 @@ function renderCalendar(){
   };
   const ytdThrough = y < curYear ? 'full year' : 'Jan 1 – ' + new Date(y, +todayKey.slice(5,7)-1, +todayKey.slice(8,10)).toLocaleString(undefined,{month:'short', day:'numeric'});
   document.getElementById('cal-ytd-label').textContent = y + ' · ' + ytdThrough;
-  document.getElementById('cal-ytd-stats').innerHTML = calStatCardsHTML(YP, lyYtd, y < curYear ? String(y-1) : 'YTD ' + (y-1), 'Year');
-  { const pb = document.getElementById('cal-place-body'); if(pb) pb.innerHTML = placeValueHTML(byDayAll); }
+  document.getElementById('cal-ytd-stats').innerHTML = calStatCardsHTML(YP, lyYtd, y < curYear ? String(y-1) : 'YTD ' + (y-1), calExpect);
 
   const heads = document.getElementById('cal-heads');
   heads.innerHTML = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="cal-head">${d}</div>`).join('') + '<div class="cal-head">Week</div>';
@@ -4955,9 +5145,12 @@ function renderCalendar(){
       if(icon) icon.textContent = weatherIcon(days[dk]);
       if(DS.model && days[dk].w){
         const r = dsScoreDay(DS.model, days[dk].w), dsc = grid.querySelector(`[data-date="${dk}"] .dsc`);
+        if(r && TQ.ds[dk] == null) TQ.ds[dk] = r.score;
         if(r && dsc){ const v = dayScoreFor(dk) != null ? dayScoreFor(dk) : r.score; dsNoteWeather(days[dk].w); dsc.innerHTML = dsBadgeHTML(dk, v, 'Day Score ' + v + ' — ' + r.notes.join(' · ')); }
       }
     }
+    const dsAvg = calPeriodStats(byDayAll, k => k.startsWith(monthPrefix)).avgDayScore;
+    if(dsAvg !== MP.avgDayScore){ MP.avgDayScore = dsAvg; document.getElementById('cal-stats').innerHTML = calStatCardsHTML(MP, ly, lyLabel, calExpect); }
   });
 
   // Lifetime weekday averages: incidents per ACTIVE day of each weekday (respects dataset filter)
@@ -5020,6 +5213,22 @@ function renderCalendar(){
 }
 
 /* ============================== RENDER: STATS ============================== */
+function hearLagSVG(rows){
+  if(!rows.length) return '';
+  const W = 1000, H = 250, L = 46, R = 34, T = 30, B = 34, max = Math.max(...rows.map(r => r.days)) * 1.12;
+  const x = i => rows.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (rows.length - 1), y = v => T + (H - T - B) * (1 - v / max);
+  const step = Math.ceil(rows.length / 12), hi = rows.reduce((a, r, i) => r.days > rows[a].days ? i : a, 0);
+  let g = '';
+  for(let v = 0; v <= max; v += 100) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${L - 8}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="var(--dim2)">${v}d</text>`;
+  const pts = rows.map((r, i) => x(i).toFixed(1) + ',' + y(r.days).toFixed(1));
+  g += `<polygon points="${x(0)},${y(0)} ${pts.join(' ')} ${x(rows.length - 1)},${y(0)}" fill="var(--blue)" opacity=".10"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  rows.forEach((r, i) => {
+    g += `<circle cx="${x(i)}" cy="${y(r.days)}" r="4" fill="var(--blue)" stroke="var(--panel)" stroke-width="1.5"><title>${esc(r.label)}: ${Math.round(r.days)} days (${r.done}/${r.total} reviewed)</title></circle>`;
+    if(i === 0 || i === hi || i === rows.length - 1) g += `<text x="${x(i)}" y="${y(r.days) - 11}" font-size="12" font-weight="700" text-anchor="middle" fill="var(--text)">${Math.round(r.days)}d</text>`;
+    if(i % step === 0) g += `<text x="${x(i)}" y="${H - 10}" font-size="11" text-anchor="middle" fill="var(--dim)">${esc(r.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Average days from submission to hearing, by month">${g}</svg>`;
+}
 function hbar(label, value, max, text, color, title){
   const w = max > 0 ? Math.max(1.5, (value/max)*100) : 0;
   return `<div class="hb" ${title?`title="${esc(title)}"`:''}>
@@ -5120,8 +5329,49 @@ function lastMonths(map, n){
   return Object.keys(map).sort().slice(-n);
 }
 
+/* A list in a side-by-side pair shows as many rows as fit without outgrowing the box next to it (`min` rows when stacked). */
+const fitObserved = new WeakSet();
+function fitRows(listId, rowSel, min){
+  const list = document.getElementById(listId); if(!list) return;
+  const panel = list.closest('.panel'), pair = panel && panel.parentElement;
+  const other = pair && [...pair.children].find(x => x !== panel);
+  const bottom = p => { const k = [...p.children].filter(c => c.offsetHeight); return k.length ? k[k.length - 1].getBoundingClientRect().bottom - p.getBoundingClientRect().top : 0; };
+  const fit = () => {
+    const rows = [...list.querySelectorAll(rowSel)]; if(!rows.length) return;
+    rows.forEach((r, i) => r.style.display = i < min ? '' : 'none');
+    if(!other || !panel.offsetHeight || Math.abs(panel.getBoundingClientRect().top - other.getBoundingClientRect().top) > 40) return;
+    const target = bottom(other);
+    for(let i = min; i < rows.length; i++){
+      rows[i].style.display = '';
+      if(bottom(panel) > target + 2){ rows[i].style.display = 'none'; break; }
+    }
+  };
+  list._fit = fit;
+  fit();
+  if(other && !fitObserved.has(list) && typeof ResizeObserver !== 'undefined'){
+    fitObserved.add(list);
+    const ro = new ResizeObserver(() => list._fit());
+    [...other.children].forEach(c => ro.observe(c));
+  }
+}
+/* The Stats company lists group names the way Company Tiers does (ctKey + clustering), shown under the spelling used most. */
+function companyRollup(rows){
+  const raw = ctMineRaw();
+  const T = ctBuild(ctData || { rows: [], total: {} }, [...raw.keys()]);
+  const keyOf = r => { const d = ctKey(r.company); return d ? T.resolve(ctLoose(d)) : r.companyNorm; };
+  const seen = new Map();
+  for(const r of rows){
+    if(isUnknownCo(r.companyNorm)) continue;
+    const k = keyOf(r), m = seen.get(k) || new Map();
+    m.set(r.companyNorm, (m.get(r.companyNorm) || 0) + 1); seen.set(k, m);
+  }
+  const names = new Map();
+  for(const [k, m] of seen) names.set(k, [...m].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0]);
+  return r => names.get(keyOf(r)) || r.companyNorm;
+}
 function renderStats(){
   const all = appData.merged;
+  const coName = companyRollup(all);
   const RESOLVED = { paid:1, requested:1, disqualified:1, dismissed:1 };
 
   /* --- Success funnel: overall + per identity, stacked bars --- */
@@ -5146,9 +5396,17 @@ function renderStats(){
     }).join('');
     return `<div style="margin-bottom:12px;"><b style="font-size:.85em;">${esc(label)} — ${rows.length.toLocaleString()} filings</b><div class="stack">${segs}</div><div class="stack-legend">${legend}</div></div>`;
   };
-  document.getElementById('stats-funnel').innerHTML =
-    funnelRow('All Identities', all) +
-    [['AT','AT'],['AT NYC','AT NYC'],['MBT','Alt']].map(([match,label]) => funnelRow(label, all.filter(r => normalizeDS(r.dataset)===normalizeDS(match)))).join('');
+  {
+    const counts = {}, total = all.length || 1;
+    all.forEach(r => counts[funnelKey(r)] = (counts[funnelKey(r)]||0)+1);
+    let at = 0;
+    const slices = FUNNEL_ORDER.filter(f => counts[f[0]]).map(([k,c]) => { const from = at; at += counts[k] / total * 100; return `${c} ${from.toFixed(2)}% ${at.toFixed(2)}%`; });
+    document.getElementById('stats-funnel').innerHTML = `<div class="pie-wrap">
+      <div class="pie" role="img" aria-label="Filings by outcome" style="background:conic-gradient(${slices.join(', ') || 'var(--border) 0 100%'});"></div>
+      <div class="pie-legend"><b>All Identities — ${all.length.toLocaleString()} filings</b>${FUNNEL_ORDER.filter(f => counts[f[0]]).map(([k,c,name]) =>
+        `<span><i style="background:${c}"></i>${name} ${counts[k].toLocaleString()} <em>(${(counts[k]/total*100).toFixed(1)}%)</em></span>`).join('')}</div>
+    </div>`;
+  }
 
   /* --- Hearings scoreboard: lifetime live snapshot --- */
   // "Probably will never pay" reuses the grand formula's own survival curve rather than a
@@ -5168,30 +5426,36 @@ function renderStats(){
     }
   });
   document.getElementById('stats-hearings-scoreboard').innerHTML = `
-    <div class="grid" style="margin-bottom:0;">
+    <div class="score-grid">
       <div class="stat-card"><div class="label">In Violation</div><div class="value success">${lifetimeViolation.toLocaleString()}</div></div>
       <div class="stat-card"><div class="label">Dismissed</div><div class="value danger">${lifetimeDismissed.toLocaleString()}</div></div>
       <div class="stat-card"><div class="label">Paid Without Hearing</div><div class="value blue">${paidNoHearing.toLocaleString()}</div><div class="sub">admitted / paid the ticket outright</div></div>
       <div class="stat-card"><div class="label">Probably Will Never Pay</div><div class="value danger">${probablyNeverPay.toLocaleString()}</div><div class="sub">open, past ${(NEVER_PAY_CUTOFF*100).toFixed(0)}% survival odds</div></div>
     </div>`;
 
-  /* --- Collected by Month: paid + pending, grouped by INCIDENT month --- */
+  /* --- Collected by Month, by INCIDENT month: paid + requested, plus the expected rest --- */
   const colByMonth = {};
   all.forEach(r => {
     const d = incidentDateOf(r); if(!d) return;
-    const v = receivedFor(r) + (r._rowType === 'requested' ? expectedPayoutFor(r) : 0);
-    if(v > 0) colByMonth[monthKey(d)] = (colByMonth[monthKey(d)]||0) + v;
+    const req = r._rowType === 'requested', e = expectedPayoutFor(r);
+    const got = receivedFor(r) + (req ? e : 0), more = (req || r._rowType === 'paid') ? 0 : e;
+    if(got + more <= 0) return;
+    const o = colByMonth[monthKey(d)] = colByMonth[monthKey(d)] || { got:0, more:0 };
+    o.got += got; o.more += more;
   });
   const revKeys = Object.keys(colByMonth).sort();
-  const revMax = Math.max(0, ...revKeys.map(k=>colByMonth[k]));
+  const revMax = Math.max(1, ...revKeys.map(k => colByMonth[k].got + colByMonth[k].more));
   document.getElementById('stats-revenue').innerHTML =
-    revKeys.map(k => hbar(monthLabel(k), colByMonth[k], revMax, money(colByMonth[k]), 'var(--success)')).join('') ||
+    revKeys.map(k => { const o = colByMonth[k], t = o.got + o.more; return `<div class="hb" title="${esc(monthLabel(k) + ': ' + money(o.got) + ' paid or requested' + (o.more > 0.5 ? ', about ' + fcD(o.more) + ' more expected' : ''))}">
+      <div class="hb-label">${esc(monthLabel(k))}</div>
+      <div class="hb-track hb-stack"><div class="hb-fill" style="width:${o.got/revMax*100}%; background:var(--success);"></div><div class="hb-fill" style="width:${o.more/revMax*100}%; background:#b7e0c5;"></div></div>
+      <div class="hb-val">${fcK(t)}</div></div>`; }).join('') ||
     '<div class="empty">No collected or pending money yet.</div>';
 
   /* --- Incident volume by month --- */
   const volByMonth = {};
   all.forEach(r => { const d = incidentDateOf(r); if(d) volByMonth[monthKey(d)] = (volByMonth[monthKey(d)]||0)+1; });
-  const volKeys = Object.keys(volByMonth).sort();
+  const volKeys = Object.keys(volByMonth).sort().reverse();
   const volMax = Math.max(0, ...volKeys.map(k=>volByMonth[k]));
   document.getElementById('stats-volume').innerHTML =
     volKeys.map(k => hbar(monthLabel(k), volByMonth[k], volMax, volByMonth[k].toLocaleString(), 'var(--blue)')).join('') ||
@@ -5223,16 +5487,18 @@ function renderStats(){
   const tdMax = Math.max(0, ...topDays.map(k=>byDay[k].n));
   document.getElementById('stats-topdays').innerHTML =
     topDays.map(k => `<div class="hb-ts">${hbar(fmtDayKey(k), byDay[k].n, tdMax, `${byDay[k].n} · est ${moneyShort(byDay[k].est)}`, 'var(--blue)')}<span class="ts-slot">${dsBadgeHTML(k, dayScoreFor(k))}${tsBadgeHTML(dayTruckScore(k, dayEntries[k]))}</span></div>`).join('') || '<div class="empty">No data.</div>';
-  const topWeeks = Object.keys(byWeek).sort((a,b)=>byWeek[b].n-byWeek[a].n).slice(0,10);
+  const topWeeks = Object.keys(byWeek).sort((a,b)=>byWeek[b].n-byWeek[a].n).slice(0,30);
   const twMax = Math.max(0, ...topWeeks.map(k=>byWeek[k].n));
   document.getElementById('stats-topweeks').innerHTML =
     topWeeks.map(k => hbar(fmtWeekKey(k), byWeek[k].n, twMax, `${byWeek[k].n} · est ${moneyShort(byWeek[k].est)}`, 'var(--orange2)')).join('') || '<div class="empty">No data.</div>';
+
+  fitRows('stats-topweeks', '.hb', 10);
 
   /* --- Cohort funnel: stacked outcome bar per incident month --- */
   const cohorts = {};
   all.forEach(r => { const d = incidentDateOf(r); if(d) (cohorts[monthKey(d)] = cohorts[monthKey(d)] || []).push(r); });
   document.getElementById('stats-cohorts').innerHTML =
-    Object.keys(cohorts).sort().reverse()
+    Object.keys(cohorts).sort()
       .filter(k => cohorts[k].length >= 20 || k === '2025-08')
       .map(k => funnelRow(monthLabel(k), cohorts[k])).join('') || '<div class="empty">No months with 20+ filings yet.</div>';
 
@@ -5257,7 +5523,7 @@ function renderStats(){
     const lbl = hr => ((hr%12)||12) + (hr<12?' AM':' PM');
     return ds + ' · ' + new Date(ky,km-1,kd).toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric', year:'2-digit'}) + ', ' + lbl(h) + '–' + lbl((h+1)%24);
   };
-  const topHours = Object.keys(hourBlocks).sort((a,b)=>hourBlocks[b]-hourBlocks[a]).slice(0,10);
+  const topHours = Object.keys(hourBlocks).sort((a,b)=>hourBlocks[b]-hourBlocks[a]).slice(0,25);
   const thMax = Math.max(0, ...topHours.map(k=>hourBlocks[k]));
   document.getElementById('stats-hourblocks').innerHTML =
     topHours.map(k => hbar(fmtHourKey(k), hourBlocks[k], thMax, hourBlocks[k] + ' witnessed', 'var(--purple)')).join('') || '<div class="empty">No data.</div>';
@@ -5291,6 +5557,8 @@ function renderStats(){
     hoodKeys.map(k => hbar(k, hoods[k], hoodMax, `${hoods[k].toLocaleString()} (${(hoods[k]/(hoodTotal||1)*100).toFixed(1)}%)`, 'var(--purple)')).join('') ||
     '<div class="empty">No located filings yet.</div>';
 
+  fitRows('stats-hourblocks', '.hb', 10);
+
   /* --- Offense tiers --- */
   const off = {1:{n:0,est:0},2:{n:0,est:0},3:{n:0,est:0}};
   all.forEach(r => { const o = off[r.offense||1]; o.n++; o.est += expectedPayoutFor(r); });
@@ -5298,7 +5566,10 @@ function renderStats(){
   document.getElementById('stats-offense').innerHTML =
     [[1,'1st offense ($350)'],[2,'2nd offense ($440)'],[3,'3rd offense ($600)']].map(([t,lbl]) =>
       hbar(lbl, off[t].n, offMax, `${off[t].n.toLocaleString()} · est ${moneyShort(off[t].est)}`, t===1?'var(--blue)':(t===2?'var(--warn)':'var(--danger)'))
-    ).join('');
+    ).join('') + (() => {
+      const n = off[1].n + off[2].n + off[3].n, e = off[1].est + off[2].est + off[3].est;
+      return n && e > 0 ? `<p class="desc" style="margin:10px 0 0;">Repeat offenders are <b>${Math.round((off[2].n + off[3].n) / n * 100)}%</b> of your trucks and <b>${Math.round((off[2].est + off[3].est) / e * 100)}%</b> of your expected money.</p>` : '';
+    })();
 
   /* --- School / Park adjacency: classify each place, standardize the names --- */
   // Park-family words cover the reality that it isn't always "Park" — squares, playgrounds,
@@ -5350,7 +5621,7 @@ function renderStats(){
     if(r._rowType === 'paid' || r._rowType === 'requested' || r._rowType === 'disqualified' || r._rowType === 'dismissed') return;
     if(isUnknownCo(r.companyNorm)) return;
     const v = expectedPayoutFor(r);
-    if(v > 0.5){ (owed[r.companyNorm] = owed[r.companyNorm] || {v:0,n:0}); owed[r.companyNorm].v += v; owed[r.companyNorm].n++; }
+    if(v > 0.5){ const ck = coName(r); (owed[ck] = owed[ck] || {v:0,n:0}); owed[ck].v += v; owed[ck].n++; }
   });
   const owedKeys = Object.keys(owed).sort((a,b)=>owed[b].v-owed[a].v).slice(0,15);
   const owedMax = Math.max(0, ...owedKeys.map(k=>owed[k].v));
@@ -5468,9 +5739,9 @@ function renderStats(){
   all.forEach(r => {
     if(isUnknownCo(r.companyNorm)) return; // "Unknown" = not identified yet, not a company
     const v = receivedFor(r) + (r._rowType === 'requested' ? expectedPayoutFor(r) : 0);
-    if(v > 0) payByCo[r.companyNorm] = (payByCo[r.companyNorm]||0) + v;
+    if(v > 0){ const ck = coName(r); payByCo[ck] = (payByCo[ck]||0) + v; }
   });
-  const topPay = Object.keys(payByCo).sort((a,b)=>payByCo[b]-payByCo[a]).slice(0,10);
+  const topPay = Object.keys(payByCo).sort((a,b)=>payByCo[b]-payByCo[a]).slice(0,30);
   const topPayMax = Math.max(0, ...topPay.map(k=>payByCo[k]));
   document.getElementById('stats-top-payout').innerHTML =
     topPay.map(k => hbar(k, payByCo[k], topPayMax, money(payByCo[k]), 'var(--success)')).join('') || '<div class="empty">No payouts yet.</div>';
@@ -5484,7 +5755,7 @@ function renderStats(){
     if(cat === 'open') return;
     const h = parseDate(r.hearingDate), inc = incidentDateOf(r);
     if(h ? nowMs - h.getTime() < 365 * 86400000 : !(cat === 'dead' && inc && nowMs - inc.getTime() > 540 * 86400000)) return;
-    const c = (coDecided[r.companyNorm] = coDecided[r.companyNorm] || {n:0, paid:0, dead:0, unpaid:0});
+    const ck = coName(r), c = (coDecided[ck] = coDecided[ck] || {n:0, paid:0, dead:0, unpaid:0});
     c.n++;
     if(cat === 'dead') c.dead++;
     else if(cat === 'paid' || cat === 'requested' || cat === 'pifUnclaimed') c.paid++;
@@ -5509,6 +5780,8 @@ function renderStats(){
       `${places[k].n.toLocaleString()} · ${places[k].kind === 'school' ? '🏫 school' : places[k].kind === 'park' ? '🌳 park' : '❔'}`,
       places[k].kind === 'school' ? 'var(--blue)' : 'var(--success)')).join('') ||
     '<div class="empty">No School or Park data yet.</div>';
+
+  fitRows('stats-top-payout', '.hb', 10);
 
   /* --- Request→Paid lag over time (avg days by request month) --- */
   const payLagByMonth = {};
@@ -5544,11 +5817,7 @@ function renderStats(){
   });
   const hlAvgs = hlKeys.map(k => avgOf(hearLagByMonth[k].lags));
   const hlMax = Math.max(0, ...hlAvgs);
-  document.getElementById('stats-hearlag').innerHTML =
-    hlKeys.map((k,i) => {
-      const bkt = hearLagByMonth[k];
-      return hbar(monthLabel(k), hlAvgs[i], hlMax, `${hlAvgs[i].toFixed(0)}d (${bkt.lags.length}/${bkt.total} reviewed)`, 'var(--blue)');
-    }).join('') ||
+  document.getElementById('stats-hearlag').innerHTML = hearLagSVG(hlKeys.map((k,i) => ({ label: monthLabel(k), days: hlAvgs[i], done: hearLagByMonth[k].lags.length, total: hearLagByMonth[k].total }))) ||
     '<div class="empty">No months are majority-reviewed yet — averages would be survivor-biased junk.</div>';
 
   /* --- Day-of-week and hour-of-day (incident time): volume + conversion --- */
@@ -5566,7 +5835,11 @@ function renderStats(){
   document.getElementById('stats-dow').innerHTML =
     ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((name,i) =>
       hbar(name, dow[i].n, dowMax, dow[i].n.toLocaleString(), 'var(--blue)')
-    ).join('');
+    ).join('') + (() => {
+      const per = [1,2,3,4,5].map(i => { const ks = Object.keys(byDay).filter(k => { const p = k.split('-').map(Number); return byDay[k].n >= 4 && new Date(p[0], p[1]-1, p[2]).getDay() === i; }); return { name: ['','Mon','Tue','Wed','Thu','Fri'][i], avg: ks.length ? ks.reduce((t,k) => t + byDay[k].n, 0) / ks.length : 0 }; });
+      const mx = Math.max(...per.map(x => x.avg));
+      return mx ? '<div class="fc-sub">Average trucks per day worked</div>' + per.map(x => hbar(x.name, x.avg, mx, x.avg.toFixed(1), 'var(--orange2)')).join('') : '';
+    })();
   // 6 AM – 5 PM individually; 6 PM – 5 AM lumped into one off-hours row
   const dayHours = [];
   for(let h=6; h<=17; h++) dayHours.push({ label: ((h%12)||12) + (h<12?' AM':' PM'), b: hod[h] });
@@ -5717,7 +5990,7 @@ function dsChipHTML(v, title){
   return `<span class="ds-chip ds-lbl" title="${esc(title || 'Day Score ' + v + ': how promising the day was for finding idling trucks')}" style="background:${c.fill};color:${c.dark ? '#fff' : '#000'}">DS ${v}</span>`;
 }
 function tsTier(v){ return v < 50 ? 1 : v < 60 ? 2 : v < 65 ? 3 : v < 70 ? 4 : v < 75 ? 5 : v < 80 ? 6 : v < 85 ? 7 : v < 90 ? 8 : v < 95 ? 9 : 10; }
-const TS_PANELS = [[128,0,16],[130,0,18],[125,1,17.5],[123,1,15.5],[124,1,16.5],[140,1,17],[129,1,18],[157,0,14],[163,0,15],[172,0,13]];
+const TS_PANELS = [[163,0,16],[161,0,18],[169,1,17.5],[171,1,15.5],[169,1,16.5],[174,1,17],[164,1,18],[191,0,14],[182,0,15],[173,0,13]];
 function tsBadgeHTML(v, cls){
   if(v == null) return '';
   const t = tsTier(v), p = TS_PANELS[t - 1];
@@ -5945,10 +6218,11 @@ function renderDayScore(){
   const todayKey = localDayKey(new Date());
   const chip = v => { const c = dsColor(v); return '<span class="ds-chip" style="background:' + c.fill + ';color:' + (c.dark ? '#fff' : '#000') + '">' + v + '</span>'; };
   el.title = 'Day Score 0-100: how promising each day looks for finding idling trucks (cold and hot beat mild; rain, snow, weekends and holidays are low). Fitted on your own filming days; it explains only ~13% of day-to-day variation, so treat it as a nudge. Hover a day for the reasons.';
-  el.innerHTML = '<div class="ds-row">' + DS.days.map(d => {
+  el.innerHTML = '<div class="ds-title">10-day forecast</div><div class="ds-row">' + DS.days.map(d => {
+    const tint = dsColor(d.score).fill.replace('rgb(', 'rgba(');
     const p = d.weather.date.split('-').map(Number), dn = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short' });
     dsNoteWeather(d.weather);
-    return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + ' ' + p[1] + '/' + p[2] + '</div>' + (dsKind(d.weather.date, d.score) ? dsBadgeHTML(d.weather.date, d.score) : chip(d.score)) +
+    return '<div class="ds-day' + (d.weather.date === todayKey ? ' today' : '') + '" style="background:' + tint.replace(')', ',.24)') + ';border-color:' + tint.replace(')', ',.45)') + '" title="' + esc(d.notes.join(' · ')) + '"><div class="dn">' + esc(dn) + ' ' + p[1] + '/' + p[2] + '</div>' + (dsKind(d.weather.date, d.score) ? dsBadgeHTML(d.weather.date, d.score) : chip(d.score)) +
       '<div>' + dsIcon(d.weather) + '</div><div class="tm">' + Math.round(d.weather.tmaxF) + '°/' + Math.round(d.weather.tminF != null ? d.weather.tminF : d.weather.tmaxF) + '°</div></div>';
   }).join('') + '</div>';
 }
@@ -6139,13 +6413,36 @@ function marketShare(){
   return { mine, citywide, pct: mine / citywide * 100, latest: maxThisYear };
 }
 
+const LS_MONEY_CARDS = 'truckNarcMoneyCards';
 function fcMoneyCards(coming, egt){
   const F = fcLive();
-  const card = (label, cls, v, sub, extra) => `<div class="stat-card"${extra || ''}><div class="label">${label}</div><div class="value ${cls}">${v}</div><div class="sub">${sub}</div></div>`;
-  if(!F) return card('Realistically Coming', 'blue', money(coming), '<span class="badge fc-badge">' + esc(fcBadgeText()) + '</span>') + card('Estimated Grand Total', 'orange', money(egt), 'everything, start to finish');
+  const card = (label, cls, v, sub) => `<div class="stat-card"><div class="label">${label}</div><div class="value ${cls}">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+  const live = (c, range) => card('Realistically Coming', 'blue', esc(c), 'still to come, not yet requested') +
+    card('Estimated Grand Total', 'orange egt-range', esc(range), '');
+  if(!F){
+    // Until the nightly file has been read, show the last real numbers, not the backup formula's (they differ by ~$80k)
+    if(!fcSettled){
+      let last = null;
+      try{ last = JSON.parse(localStorage.getItem(LS_MONEY_CARDS) || 'null'); }catch(e){}
+      return last && last.c && last.r ? live(last.c, last.r) : live('…', '…');
+    }
+    return card('Realistically Coming', 'blue', money(coming), '<span class="badge fc-badge">' + esc(fcBadgeText()) + '</span>') + card('Estimated Grand Total', 'orange', money(egt), 'everything, start to finish');
+  }
   const S = F.summary, req = (F.by_stage.find(r => /^5 /.test(r.stage)) || {}).expected || 0;
-  return card('Realistically Coming', 'blue', fcD(S.expected_total - req), 'still to come, not yet requested · model of ' + esc(F.as_of)) +
-    card('Estimated Grand Total', 'orange', fcD(S.expected_total + S.received_to_date), fcD(S.expected_total) + ' still to come (range ' + fcD(S.p10) + ' – ' + fcD(S.p90) + ') + ' + fcD(S.received_to_date) + ' received');
+  const c = fcD(S.expected_total - req), range = fcD(S.p10 + S.received_to_date) + ' to ' + fcD(S.p90 + S.received_to_date);
+  try{ localStorage.setItem(LS_MONEY_CARDS, JSON.stringify({ c, r: range })); }catch(e){}
+  return live(c, range);
+}
+/* Requested money due within `days`, from DEP's queue (it pays in request-date order). */
+function fcDueWithin(days, now){
+  const out = { n: 0, value: 0 };
+  for(const r of appData.merged){
+    if(r._rowType !== 'requested') continue;
+    const e = fcQueueEta(fcRequestDate(r.requestedDate), now);
+    if(!e || e.kind === 'skipped') continue;
+    if(e.kind === 'next' || e.eta.getTime() <= now.getTime() + days * 86400000){ out.n++; out.value += expectedPayoutFor(r); }
+  }
+  return out;
 }
 function renderDashboard(){
   const all = appData.merged;
@@ -6182,29 +6479,19 @@ function renderDashboard(){
     { n:nmAll.count, title:'New money ready to claim', sub:'NYC shows paid in full, not yet requested', val:nmAll.value, tab:'newmoney', color:'var(--success)' }
   ].filter(x => x.n > 0);
   document.getElementById('dash-queue-tag').textContent = q.length ? q.reduce((s,x)=>s+x.n,0).toLocaleString() + ' items' : 'all clear';
-  document.getElementById('dash-queue').innerHTML = q.map(x => `
-    <div class="queue-item" data-goto="${x.tab}">
-      <div class="qn" style="color:${x.color};">${x.n.toLocaleString()}</div>
-      <div class="qt"><b>${x.title}</b><span>${x.sub}</span></div>
-      ${x.val > 0 ? `<div class="qv">${money(x.val)}</div>` : ''}
-    </div>`).join('') || '<div class="empty">Nothing needs attention. Everything is filed, requested, or paid.</div>';
+  document.getElementById('dash-queue').innerHTML = `
+    <div class="stat-card" data-goto="newmoney" style="cursor:pointer;"><div class="label">New Money to Claim</div><div class="value success">${money(nmAll.count ? nmAll.value : 0)}</div>
+      <div class="sub">${nmAll.count ? `${nmAll.count.toLocaleString()} paid in full by NYC, not yet requested` : 'nothing to request right now'}</div></div>`;
 
-  // ---- forecast + pace context (informational, not action items) ----
-  // Only rows whose forecast date is STILL AHEAD of today count as "coming in the next 30
-  // days" — a row already past its median-lag forecast date hasn't paid despite the model
-  // saying it should have, so it's a straggler with an unknown timeline, not a near-term
-  // arrival. Without the lower bound this bucket silently filled up with already-overdue
-  // rows and overstated what's actually about to land.
-  // Same computation (and the same monotonic ordering pass) as the New Money tab's pending-
-  // requests table, so the two numbers never disagree with each other.
-  const in30 = computePendingForecasts().filter(x => {
-    // "rough" = no historical precedent waited this long — too uncertain to count as "coming".
-    if(!x.forecast || x.rough) return false;
-    const ts = x.forecast.getTime();
-    return ts > now && ts <= now + 30*86400000;
-  });
-  const forecast30 = in30.reduce((s,x) => s + expectedPayoutFor(x.rec), 0);
-
+  // ---- next 30 days: DEP's queue when the nightly file is loaded, else the old payment-lag estimate
+  const F30 = fcLive();
+  let due30;
+  if(F30) due30 = fcDueWithin(30, new Date());
+  else {
+    const rows = computePendingForecasts().filter(x => x.forecast && !x.rough && x.forecast.getTime() > now && x.forecast.getTime() <= now + 30*86400000);
+    due30 = { n: rows.length, value: rows.reduce((t,x) => t + expectedPayoutFor(x.rec), 0) };
+  }
+  const front = F30 ? parseDate(F30.queue.frontier_request_date) : null;
   const yearNow = new Date().getFullYear();
   const curMonthIdx = new Date().getMonth();
   const monthCounts = {};
@@ -6224,12 +6511,13 @@ function renderDashboard(){
   }
 
   document.getElementById('dash-stuff-extra').innerHTML = `
-    <div class="stat-card"><div class="label">Forecasted, Next 30 Days</div><div class="value blue">${money(forecast30)}</div><div class="sub">${in30.length} requested row${in30.length===1?'':'s'} due by the current ${currentPaymentLag(lag.payment).days.toFixed(0)}-day payment-lag forecast</div></div>
+    <div class="stat-card"><div class="label">Due in the Next 30 Days</div><div class="value blue">${money(due30.value)}</div><div class="sub">${due30.n} requested payment${due30.n===1?'':'s'}${F30 ? ", going by DEP's queue" : ''}</div></div>
+    <div class="stat-card"><div class="label">DEP Is Paying Requests From</div><div class="value">${front ? front.toLocaleDateString(undefined,{month:'short', day:'numeric'}) : '—'}</div><div class="sub">${F30 ? `about ${Math.round(F30.queue.recent_lag_days_median / 30.44)} months from request to payment lately` : 'needs the nightly forecast'}</div></div>
     <div class="stat-card"><div class="label">Avg Monthly Submissions</div><div class="value orange">${avgMonthlySubmissions.toFixed(1)}</div><div class="sub">${avgBasis}, by incident month</div></div>
   `;
 
   // ---- since last refresh ----
-  const log = (appData.changeLog||[]).slice(0, 8);
+  const log = (appData.changeLog||[]).slice(0, 40);
   document.getElementById('dash-changes-tag').textContent = (appData.lastDiffCount||0) + ' new';
   document.getElementById('dash-changes').innerHTML = log.map(c => `
     <div class="chg-item" style="padding:7px 4px;">
@@ -6241,7 +6529,7 @@ function renderDashboard(){
 
   // ---- last 10 active days ----
   const byDay = calDayBuckets(all);
-  const recentDays = Object.keys(byDay).sort().reverse().slice(0,10);
+  const recentDays = Object.keys(byDay).filter(k => byDay[k].length >= 4).sort().reverse().slice(0,10);
   document.getElementById('dash-days').innerHTML = recentDays.map(k => {
     const e = byDay[k];
     const est = e.reduce((s,x)=>s+expectedPayoutFor(x.rec),0);
@@ -6268,10 +6556,13 @@ function renderDashboard(){
   });
   const weeks = Object.keys(fpWeekTotals).sort().slice(-8).map(k => {
     const [y,m,d] = k.split('-').map(Number);
-    return { label: m+'/'+d, value: fpWeekTotals[k] };
+    const end = new Date(y, m-1, d+6);
+    return { label: m+'/'+d+'–'+(end.getMonth() === m-1 ? '' : (end.getMonth()+1)+'/')+end.getDate(), value: fpWeekTotals[k] };
   });
   document.getElementById('dash-spark').innerHTML = weeks.some(w=>w.value)
     ? barChartSVG(weeks) : '<div class="empty">No recent filings.</div>';
+
+  fitRows('dash-changes', '.chg-item', 8);
 
   renderPlatesWidget();
 }
@@ -6392,41 +6683,6 @@ async function ctLoadScores(){
     const j = await res.json();
     if(j && j.companies){ ctScores = j; renderCompanyTiers(); }
   }catch(e){ /* no scores file — fine */ }
-}
-/* ---- Place value: the same truck quality as everywhere else, grouped by place ---- */
-function boroOf(r){
-  const b = tqBoro(r).toUpperCase();
-  return /MANH/.test(b) ? 'Manhattan' : /BRONX/.test(b) ? 'Bronx' : /BROOK/.test(b) ? 'Brooklyn' : /QUEEN/.test(b) ? 'Queens' : /STATEN/.test(b) ? 'Staten Island' : 'Unknown';
-}
-function placeValueHTML(byDayAll){
-  if(!TQ.q) return '<div class="empty">Truck quality is loading…</div>';
-  const cut = Date.now() - 365 * 86400000, G = new Map();
-  for(const key of Object.keys(byDayAll)) for(const e of byDayAll[key]){
-    if(e.from.getTime() < cut) continue;
-    const v = truckQuality(e.rec), st = String(e.rec.licenseState || '').toUpperCase().trim();
-    const g = boroOf(e.rec) + ' · ' + (st && st !== 'NY' ? 'out-of-state plate' : 'NY plate');
-    const o = G.get(g) || { n: 0, q: 0, usd: 0, rep: 0 }; o.n++; o.q += v.score; o.usd += v.dollars; if(v.tier > 1) o.rep++; G.set(g, o);
-  }
-  const rows1 = [...G].filter(([, o]) => o.n >= 10).sort((a, b) => b[1].n - a[1].n).map(([g, o]) =>
-    `<tr><td>${esc(g)}</td><td class="num">${o.n.toLocaleString()}</td><td class="num">${(100 * o.rep / o.n).toFixed(0)}%</td><td class="num"><b>${(o.q / o.n).toFixed(2)}</b></td><td class="num">${money(o.usd / o.n)}</td></tr>`).join('');
-  const T = new Map();
-  for(const key of Object.keys(byDayAll)){
-    const entries = byDayAll[key]; if(entries.length < 6) continue;
-    const main = splitAfterHours(entries).main, hours = inferHours(main); if(hours < 1.5 || !main.length) continue;
-    const cnt = {}; entries.forEach(e => { const b = boroOf(e.rec); cnt[b] = (cnt[b] || 0) + 1; });
-    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], type = cnt[top] / entries.length >= 0.8 ? top : 'Mixed';
-    const pts = main.reduce((s, e) => s + truckQuality(e.rec).score, 0);
-    const o = T.get(type) || { days: 0, tph: 0, q: 0, pph: 0, ts: 0, tsN: 0, ds: 0, dsN: 0 };
-    const dsv = dayScoreFor(key); if(dsv != null){ o.ds += dsv; o.dsN++; }
-    o.days++; o.tph += main.length / hours; o.q += pts / main.length; o.pph += pts / hours;
-    const sc = dayTruckScore(key, entries); if(sc != null){ o.ts += sc; o.tsN++; }
-    T.set(type, o);
-  }
-  const rows2 = [...T].filter(([, o]) => o.days >= 3).sort((a, b) => b[1].days - a[1].days).map(([t, o]) =>
-    `<tr><td>${esc(t)} days</td><td class="num">${o.days}</td><td class="num">${(o.tph / o.days).toFixed(1)}</td><td class="num">${(o.q / o.days).toFixed(2)}</td><td class="num"><b>${(o.pph / o.days).toFixed(1)}</b></td><td class="num">${o.dsN ? Math.round(o.ds / o.dsN) : '—'}</td><td class="num">${o.tsN ? Math.round(o.ts / o.tsN) : '—'}</td></tr>`).join('');
-  return `<p class="desc">Truck quality by place. 1.00 is an average truck; it combines the company's chance of paying with the offense you filed. A point is one average truck's worth, so <b>points per hour</b> is trucks per hour with quality counted in.</p>
-    <div class="table-wrap"><table><thead><tr><th>Place · plate (last 12 months)</th><th class="num">Filings</th><th class="num">Filed as repeat</th><th class="num">Truck quality</th><th class="num">Expected $ / filing</th></tr></thead><tbody>${rows1 || '<tr><td colspan="5">Not enough filings with a borough yet.</td></tr>'}</tbody></table></div>
-    <div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>Day type (80%+ in one borough)</th><th class="num">Days</th><th class="num">Trucks / hour</th><th class="num">Truck quality</th><th class="num">Points / hour</th><th class="num">Avg Day Score</th><th class="num">Avg TruckScore</th></tr></thead><tbody>${rows2 || '<tr><td colspan="7">Not enough full days yet.</td></tr>'}</tbody></table></div>`;
 }
 function ctScoreFor(rawKeys){
   if(!ctScores) return null;

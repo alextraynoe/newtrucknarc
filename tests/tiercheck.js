@@ -273,7 +273,8 @@ const openTab = p => p.$('[data-tab=tiers]').click();
     t('day score: on Top Days', p.$('#stats-topdays').textContent.includes('DS 41'), true);
     t('home: Last 10 Active Days shows the TruckScore', p.$('#dash-days').textContent.includes('97'), true);
     t('stats: Top Days shows the TruckScore', (p.$('#stats-topdays .ts-badge b') || {}).textContent, '97');
-    t('calendar: Place Value is priced with truck quality', /Truck quality/.test(p.$('#cal-place-body').textContent) || /Not enough/.test(p.$('#cal-place-body').textContent), true);
+    t('calendar: no Place Value panel', !p.$('#cal-place-body'), true);
+    t('calendar: Days Off is on both stat lines', p.$('#cal-stats').textContent.includes('Days Off') && p.$('#cal-ytd-stats').textContent.includes('Days Off'), true);
     t('calendar: the YTD panel is still the very last thing on the tab', p.$$('#tab-calendar .panel').pop().id, 'cal-ytd-panel');
     // $/hour: evening trucks count toward the day's est but not its hourly rate
     const st = G("(() => { const real = expectedPayoutFor; expectedPayoutFor = () => 100; const at = h => ({ from: new Date(2026,6,22,h,0), to: new Date(2026,6,22,h,4), rec: {} }); const s = calDayStat('2026-07-22', [at(10), at(20), at(21), at(22)]); expectedPayoutFor = real; return [s.est, s.estMain, s.overtime]; })()");
