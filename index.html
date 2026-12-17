@@ -2669,6 +2669,12 @@ function classifyRow(rec){
     tag = 'disqualified';
     if(!rec.disqualReason) rec.disqualReason = 'Disqualified (reason not specified)';
   }
+  // 6. "Citizen to Pursue" that isn't one of the cases on the Self-Pursue tab is dead: DEP won't write it and Alex isn't going to
+  //    (Alex, 12/17/2026). `_spLoaded` guards it, so a failed Self-Pursue fetch can't disqualify the cases that ARE being pursued.
+  else if((rec.status||'').trim().toLowerCase() === 'citizen to pursue' && rec._spLoaded && !rec._selfPursue && !rec.summons){
+    tag = 'disqualified';
+    if(!rec.disqualReason) rec.disqualReason = 'Citizen to Pursue - not pursued';
+  }
   rec._rowType = tag || 'none';
 }
 
@@ -2745,6 +2751,7 @@ async function loadAllData(silent){
       if(paidMatch){ rec.paidToMe = paidMatch.paidToMe; rec.paidDate = paidMatch.paidDate; }
       if(reqMatch){ rec.requestedDate = reqMatch.requestedDate; }
       rec._selfPursue = !!rec.complaintNumber && selfPursueComplaints.has(rec.complaintNumber);
+      rec._spLoaded = spByComplaint.size > 0;
       classifyRow(rec);
       rec._block = parseBlock(rec.location);
       rec._hotBlock = hotBlockOf(rec._block) || hotBlockRawOf(rec.location);

@@ -101,6 +101,17 @@ def build_citywide(cw):
     os.makedirs(os.path.join(RAW, '..', 'work'), exist_ok=True)
     cw[cw.citizen == 1][['ticket', 'vdate', 'hdate', 'res', 'paid', 'nn']].to_pickle(os.path.join(RAW, '..', 'work', 'cw_cit.pkl'))
 
+def fetch_self():
+    """Outcome, penalty and amount paid for each summons on the Self-Pursue tab."""
+    nums = [l.split('|')[0].strip().zfill(10) for l in open(f'{RAW}/selfpursue.txt') if l.split('|')[0].strip().isdigit()]
+    rows = []
+    for k in range(0, len(nums), 150):
+        where = 'ticket_number in(' + ','.join(repr(s) for s in nums[k:k + 150]) + ')'
+        rows += get(SOCRATA, params={'$where': where, '$limit': 1000}, timeout=120).json()
+    d = pd.DataFrame(rows).reindex(columns=['ticket_number', 'hearing_result', 'penalty_imposed', 'paid_amount'])
+    d.columns = ['ticket', 'res', 'pen', 'paid']
+    d.to_csv(f'{RAW}/cw_self.csv', index=False)
+
 def fetch_weather(start='2022-10-01'):
     end = (pd.Timestamp.today() - pd.Timedelta(days=3)).strftime('%Y-%m-%d')
     r = get('https://archive-api.open-meteo.com/v1/archive', params=dict(latitude=40.75, longitude=-73.98, start_date=start, end_date=end,
@@ -117,4 +128,9 @@ if __name__ == '__main__':
     import json as _json
     fetch_sheet(a.sheet_creds, a.csv_dir, fetch_published(a.published_url, _json.loads(a.gids)) if a.published_url else None)
     if not a.skip_citywide: build_citywide(fetch_citywide())
-    fetch_weather(); print('done ->', RAW)
+    fetch_self()
+    try: fetch_weather()
+    except Exception as e:   # no dollar figure depends on weather, so it must not cost a night's forecast
+        print('weather unavailable, continuing without it:', e)
+        pd.DataFrame(columns=['date', 'tmax', 'tmin', 'tmean', 'precip']).to_csv(f'{RAW}/weather.csv', index=False)
+    print('done ->', RAW)

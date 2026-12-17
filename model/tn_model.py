@@ -154,6 +154,10 @@ def fit_all(st, it, cw, T, lenses=tuple(LENSES), stage_lenses=STAGE_LENSES):
     rk = dep[dep.state.isin(['default_unpaid', 'liable_unpaid', 'resp_paid_unrequested', 'requested', 'dep_paid', 'closed_zero'])
              & (dep.summons != '') & (dep.result != '')]
     M['dism'] = fit_logit(rk, rk.result == 'DISMISSED', SL['dism'])
+    # a checked box in the description (lift gate, refrigeration, bus...) goes with a somewhat higher dismissal rate
+    bx = rk.has_checkbox == 1; dz = rk.result == 'DISMISSED'
+    p0 = dz[~bx].mean() if (~bx).sum() else 0.02
+    M['checkbox_dism'] = max(0.0, (dz[bx].sum() + 100 * p0) / (bx.sum() + 100) - p0)
     nd = rk[rk.result != 'DISMISSED']
     M['default'] = fit_logit(nd, nd.result == 'DEFAULTED', SL['default'])
     recent = nd[(nd.h0 > T - pd.Timedelta(days=365)) & (nd.result != 'DEFAULTED')]
@@ -233,6 +237,7 @@ def simulate(st, M, T, n=1000, seed=7, horizon_days=4000):
     amt = np.zeros((N, n)); when = np.full((N, n), np.nan)
     # stage probabilities per item
     p_issue = _p(M['issue'], act); p_dism = _p(M['dism'], act); p_def = _p(M['default'], act)
+    p_dism = p_dism + M.get('checkbox_dism', 0) * act.has_checkbox.values
     pi_d = M['pay_default'].pi(act); pi_l = M['pay_liable'].pi(act)
     # ---------- start dates of the 'hearing' event ----------
     t_hear = np.full((N, n), np.nan)
@@ -312,7 +317,9 @@ def simulate(st, M, T, n=1000, seed=7, horizon_days=4000):
     # already-paid respondents
     rp = (S == 'resp_paid_unrequested') | (S == 'requested')
     t_pay[rp] = 0.0
-    collected_pen[rp] = np.minimum(act.paid_amount.values, act.penalty.values)[rp][:, None]
+    pa, pn = act.paid_amount.values.astype(float), act.penalty.values.astype(float)
+    pn = np.where(np.isnan(pn) | (pn == 0), SCHED[1][0], pn)   # requested before OATH's export shows the payment
+    collected_pen[rp] = np.where(pa > 0, np.minimum(pa, pn), pn)[rp][:, None]
     # ---------- request + DEP queue (or old-regime cash lag) ----------
     selfm = (S == 'self_pending')
     t_cash = np.full((N, n), np.nan)
@@ -352,7 +359,7 @@ def simulate(st, M, T, n=1000, seed=7, horizon_days=4000):
     # self-pursue: 50% of penalty, paid by the city a few months after the respondent pays
     if selfm.any():
         t_cash[selfm] = t_pay[selfm] + rng.uniform(*ASSUME['self_pursue_city_lag_days'], (selfm.sum(), n))
-    payout = np.where(selfm[:, None], SELF_SHARE, DEP_SHARE) * collected_pen
+    payout = np.where((act.route == 'SELF').values[:, None], SELF_SHARE, DEP_SHARE) * collected_pen
     ok = ~np.isnan(t_cash) & (t_cash <= horizon_days) & (payout > 0)
     amt[ok] = payout[ok]; when[ok] = t_cash[ok]
     when = np.where(ok, np.maximum(when, 1), np.nan)

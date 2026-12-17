@@ -1,6 +1,10 @@
 name: nightly-forecast
 on:
-  schedule: [{cron: '17 9 * * *'}]     # ~4:17am New York
+  schedule:                              # first try ~4am New York; the later ones only run if today's isn't published yet
+    - {cron: '17 9 * * *'}
+    - {cron: '17 13 * * *'}
+    - {cron: '17 17 * * *'}
+    - {cron: '17 21 * * *'}
   workflow_dispatch: {}
 permissions: {contents: write, pages: write}
 concurrency: {group: nightly-forecast}
@@ -10,16 +14,28 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: Already done today?
+        id: check
+        run: |
+          have=$(python3 -c 'import json; print(json.load(open("data/forecast.json"))["as_of"])' 2>/dev/null || echo none)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$have" = "$(TZ=America/New_York date +%F)" ]; then
+            echo "today's forecast is already published"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
         with: {python-version: '3.12'}
-      - run: pip install -r model/requirements.txt
+      - if: steps.check.outputs.skip != 'true'
+        run: pip install -r model/requirements.txt
       - name: Refresh data (published sheet + citywide OATH + weather)
+        if: steps.check.outputs.skip != 'true'
         working-directory: model
         env:
           SHEET_CSV_URL: ${{ vars.SHEET_CSV_URL }}
           SHEET_GIDS: ${{ vars.SHEET_GIDS }}
         run: mkdir -p ../raw ../work ../out ../data && python tn_fetch.py
       - name: Forecast, check and export
+        if: steps.check.outputs.skip != 'true'
         working-directory: model
         run: |
           export TN_NOW=$(TZ=America/New_York date +%F)
@@ -28,6 +44,7 @@ jobs:
           python tn_export_json.py ../out/forecast.json
           python tn_publish.py ../out/forecast.json ../data
       - name: Commit and rebuild the site
+        if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -35,6 +52,6 @@ jobs:
           git add data/forecast.json data/history
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "forecast $(date +%F)"
-          git pull --rebase && git push
+          for i in 1 2 3; do git pull --rebase && git push && break; [ $i = 3 ] && exit 1; sleep 20; done
           # pushes made with the workflow token don't trigger a Pages build by themselves
           gh api -X POST repos/${{ github.repository }}/pages/builds

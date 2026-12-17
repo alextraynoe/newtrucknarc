@@ -120,7 +120,7 @@ def run(n=1000):
             yr[(route, y)] = (v.mean(), np.percentile(v, 10), np.percentile(v, 90))
     by_stage = pd.DataFrame({'items': act.state.value_counts(), 'expected': pd.Series(ev, index=act.state.values).groupby(level=0).sum()})
     by_stage.index = by_stage.index.map(STAGE_LABEL)
-    received = it.paid_to_me.sum()
+    received = it.paid_to_me[~(it.paid_date > NOW)].sum()   # a payment scheduled for a future date is still to come
     summary = dict(expected_total=tot.mean(), P10=np.percentile(tot, 10), P50=np.percentile(tot, 50), P90=np.percentile(tot, 90),
                    DEP=amt[(act.route == 'DEP').values].sum(0).mean(), SELF=amt[(act.route == 'SELF').values].sum(0).mean(),
                    received_to_date=received, items=len(act), frontier=M['frontier'], dep_lag_recent=np.median(M['dep_lags']),
@@ -129,7 +129,7 @@ def run(n=1000):
     acts = st[(st.route == 'DEP') & (st.paid_amount > 0) & st.req_date.isna() & st.paid_date.isna()].copy()
     acts['your_25pct'] = 0.25 * np.minimum(acts.paid_amount, acts.penalty)
     action = acts[['summons', 'identity', 'company', 'hearing', 'result', 'hearing_status', 'paid_amount', 'penalty', 'your_25pct']].sort_values('hearing')
-    strag = st[(st.state == 'requested') & (st.req_date <= M['frontier'] - pd.Timedelta(days=30))][['summons', 'identity', 'company', 'req_date', 'paid_amount', 'penalty']]
+    strag = st[(st.route == 'DEP') & (st.state == 'requested') & (st.req_date <= M['frontier'] - pd.Timedelta(days=30))][['summons', 'identity', 'company', 'req_date', 'paid_amount', 'penalty']]
     strag['your_25pct'] = 0.25 * np.minimum(strag.paid_amount, strag.penalty)
     dq = dq_report(it, st, M)
     return dict(item=item, monthly=monthly, yearly=yr, by_stage=by_stage, summary=summary, action=action, stragglers=strag, dq=dq,

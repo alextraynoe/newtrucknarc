@@ -24,6 +24,9 @@ ASSUME = dict(
     reschedule_wait_days=(30, 150),   # result date for hearings already past but unresolved
 )
 
+# Sentences the app's description checkboxes add (lift gate, processing device, loading dock, no plates, refrigeration, bus, drive-away / engine-off views).
+CHECKBOX_RE = '|'.join([r'lift ?gate (?:was )?not', r'no lift ?gate', r'processing device (?:was )?(?:not|in use)', r'no processing device', r'loading dock', r'no plates displayed',
+                        r'refrigerat', r'reefer', r'not loading or unloading passengers', r'no passengers were being loaded', r'as (?:the )?(?:vehicle|it) (?:began|started) to drive', r'as the engine was turned off'])
 STOP = r'\b(INC|LLC|CORP|CORPORATION|CO|COMPANY|LTD|LP|L P|THE|OF|AND|D B A|DBA|INCORPORATED|LIMITED)\b'
 def nname(s):
     s = re.sub(r'[^A-Z0-9 ]', ' ', str(s).upper()); s = re.sub(STOP, ' ', s)
@@ -125,12 +128,19 @@ def build_items(raw=RAW):
     spm['route'] = 'SELF'; spm['status'] = 'Self-pursue summons'
     for col in ['result', 'hearing_status']: spm[col] = ''
     for col in ['paid_amount', 'tva', 'penalty', 'paid_to_me', 'paid_date', 'req_date']: spm[col] = np.nan
+    spm['summons'] = spm.summons.map(lambda s: s.zfill(10) if s.isdigit() else s)   # the sheet drops the leading 0
+    spm = spm.drop(columns=['paid_to_me', 'paid_date', 'req_date']).merge(p[['summons', 'paid_to_me', 'paid_date']], on='summons', how='left').merge(r[['summons', 'req_date']], on='summons', how='left')
+    if os.path.exists(f'{raw}/cw_self.csv'):
+        o = pd.read_csv(f'{raw}/cw_self.csv', dtype={'ticket': str}).drop_duplicates('ticket').set_index('ticket')
+        spm['result'] = spm.summons.map(o.res).fillna('')
+        spm['penalty'] = spm.summons.map(o.pen); spm['paid_amount'] = spm.summons.map(o.paid)
     spm['sp_priors'] = (spm.prior1 + ' ; ' + spm.prior2).str.strip(' ;')
     spm = spm.dropna(axis=1, how='all')
     it = pd.concat([it, spm[[c_ for c_ in it.columns if c_ in spm.columns] + ['sp_priors']]], ignore_index=True)
     it['item_id'] = np.where(it.summons != '', it.summons, it.complaint)
     # ---- features ----
     d = it.desc.str.lower().fillna('')
+    it['has_checkbox'] = d.str.replace(r'\s+', ' ', regex=True).str.contains(CHECKBOX_RE).astype(int)
     for k, v in VEH.items(): it[f'v_{k}'] = d.str.contains(v).astype(int)
     it['flag_level'] = flag_levels(it.desc)
     it['dur_min'] = ((it.obs_to - it.obs_from).dt.total_seconds() / 60).clip(0, 120)
@@ -238,10 +248,12 @@ def state_asof(it, T):
     exists = it.submitted <= T
     final0 = it.status.isin(['Disqualified', 'Voided', 'Not Pursued', 'Draft', 'Citizen to Pursue'])
     is_dep = it.route == 'DEP'
-    pending_c = is_dep & exists & (~has_s) & (~final0 | (it.resolve_est > T))
+    # today, a final status is final; the estimated review date only matters when rebuilding a past cutoff
+    resolved = (it.resolve_est <= T) | (T >= NOW)
+    pending_c = is_dep & exists & (~has_s) & (~final0 | ~resolved)
     pending_c |= is_dep & exists & has_s & (it.issue_est > T)
     st[pending_c] = 'complaint_pending'
-    st[is_dep & exists & final0 & ~has_s & (it.resolve_est <= T)] = 'closed_zero'
+    st[is_dep & exists & final0 & ~has_s & resolved] = 'closed_zero'
     issued = is_dep & has_s & (it.issue_est <= T) & exists
     res_known = issued & (it.h0 <= T) & (it.result != '') & ~((T >= NOW) & (it.result == ''))
     res_known &= ~it.result.isin(['ADJOURNED'])
@@ -260,6 +272,10 @@ def state_asof(it, T):
     # self-pursue: exists from filing (Oct 2026) on
     sp = (it.route == 'SELF').values
     st[sp] = np.where(T >= pd.Timestamp('2026-10-26'), 'self_pending', 'na')
+    st[sp & (it.result == 'DISMISSED').values & (T >= NOW)] = 'closed_zero'
+    st[sp & (it.paid_amount > 0).values & (T >= NOW)] = 'resp_paid_unrequested'
+    st[sp & reqd] = 'requested'
+    st[sp & dep_paid] = 'dep_paid'
     it['state'] = st
     it['age_sub'] = (T - it.submitted).dt.days
     it['age_hear'] = (T - it.h0).dt.days
