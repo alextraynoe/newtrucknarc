@@ -56,10 +56,12 @@ def load_sheets(raw=RAW):
         d = pd.read_csv(f'{raw}/{tab}.csv', dtype=str).fillna(''); d['identity'] = ident; out[tab] = d
     c = pd.concat(out.values(), ignore_index=True)
     p = pd.read_csv(f'{raw}/Paid.csv', dtype=str).fillna('')
+    p = p.iloc[:, :4]  # the tab can grow extra columns on the right
     p.columns = ['summons', 'paid_to_me', 'paid_raw', 'dataset']
     p['summons'] = p.summons.str.strip().str.upper(); p['paid_to_me'] = p.paid_to_me.map(money)
     p['paid_date'] = p.paid_raw.map(lambda s: short_date(s))
     r = pd.read_csv(f'{raw}/Requested.csv', dtype=str).fillna('')
+    r = r.iloc[:, :3]  # the tab can grow extra columns on the right (payment portal data)
     r.columns = ['summons', 'req_raw', 'dataset']
     r['summons'] = r.summons.str.strip().str.upper()
     # yearless request dates ('9/17', '10/5 - #2') sit above the 12/2025 rows -> 2025
