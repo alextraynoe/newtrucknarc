@@ -4985,6 +4985,11 @@ async function calLoadDayScoreHistory(){
     let c = null;
     try{ c = JSON.parse(localStorage.getItem(LS_DAYSCORES_ALL) || 'null'); }catch(e){}
     if(!c || !c.s) c = { through: '', s: {} };
+    // past scores ship with the site, so averages are right on first paint; only newer days are fetched
+    try{
+      const b = await fetchWithTimeout('data/truckscore/dayscores.json', 15000), baked = b.ok ? await b.json() : null;
+      if(baked && baked.s && baked.through > c.through){ c.s = Object.assign({}, c.s, baked.s); c.through = baked.through; }
+    }catch(e){}
     const end = new Date(); end.setDate(end.getDate() - 6);
     const endK = localDayKey(end);
     let start = '2022-01-01';
