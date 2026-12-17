@@ -6429,21 +6429,22 @@ const LS_MONEY_CARDS = 'truckNarcMoneyCards';
 function fcMoneyCards(coming, egt){
   const F = fcLive();
   const card = (label, cls, v, sub) => `<div class="stat-card"><div class="label">${label}</div><div class="value ${cls}">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
-  const live = (c, range) => card('Realistically Coming', 'blue', esc(c), 'still to come, not yet requested') +
-    card('Estimated Grand Total', 'orange egt-range', esc(range), '');
+  // The grand total is ONE best-guess number (received + the model's expected still-to-come); the 80% range sits under it, smaller.
+  const live = (c, total, range) => card('Realistically Coming', 'blue', esc(c), 'still to come, not yet requested') +
+    card('Estimated Grand Total', 'orange', esc(total), '<span style="font-size:.85em;opacity:.8">80% range ' + esc(range) + '</span>');
   if(!F){
     // Until the nightly file has been read, show the last real numbers, not the backup formula's (they differ by ~$80k)
     if(!fcSettled){
       let last = null;
       try{ last = JSON.parse(localStorage.getItem(LS_MONEY_CARDS) || 'null'); }catch(e){}
-      return last && last.c && last.r ? live(last.c, last.r) : live('…', '…');
+      return last && last.c && last.t && last.r ? live(last.c, last.t, last.r) : live('…', '…', '…');
     }
     return card('Realistically Coming', 'blue', money(coming), '<span class="badge fc-badge">' + esc(fcBadgeText()) + '</span>') + card('Estimated Grand Total', 'orange', money(egt), 'everything, start to finish');
   }
   const S = F.summary, req = (F.by_stage.find(r => /^5 /.test(r.stage)) || {}).expected || 0;
-  const c = fcD(S.expected_total - req), range = fcD(S.p10 + S.received_to_date) + ' to ' + fcD(S.p90 + S.received_to_date);
-  try{ localStorage.setItem(LS_MONEY_CARDS, JSON.stringify({ c, r: range })); }catch(e){}
-  return live(c, range);
+  const c = fcD(S.expected_total - req), range = fcD(S.p10 + S.received_to_date) + ' – ' + fcD(S.p90 + S.received_to_date), total = fcD(S.expected_total + S.received_to_date);
+  try{ localStorage.setItem(LS_MONEY_CARDS, JSON.stringify({ c, t: total, r: range })); }catch(e){}
+  return live(c, total, range);
 }
 /* Requested money due within `days`, from DEP's queue (it pays in request-date order). */
 function fcDueWithin(days, now){
