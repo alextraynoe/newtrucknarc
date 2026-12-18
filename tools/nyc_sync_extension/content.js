@@ -28,7 +28,12 @@
     throw new Error('nycidling did not answer: ' + url.slice(0, 80));
   }
 
+  var busy = false;
   async function run(force) {
+    if (busy) return; busy = true;
+    try { await runOnce(force); } finally { busy = false; }
+  }
+  async function runOnce(force) {
     var cfg = await send({ type: 'config' });
     if (!cfg.url || !cfg.token) { await send({ type: 'status', ok: false, msg: 'Open the extension and enter the Apps Script URL and token first.' }); return; }
     if (!force && cfg.lastOk && Date.now() - cfg.lastOk < MIN_GAP_MS) return;
@@ -67,7 +72,9 @@
       if (!res.ok) throw new Error('sheet: ' + res.error);
       added += res.added; updated += res.updated;
     }
-    var msg = 'Synced ' + new Date().toLocaleString() + ': ' + added + ' new, ' + updated + ' updated (checked ' + list.length + ').';
+    var unknown = details.filter(function (x) { return /^Status /.test(NYCSYNC.statusText(x.d.statusCode)); }).map(function (x) { return x.d.name + ' (' + x.d.statusCode + ')'; });
+    var msg = 'Synced ' + new Date().toLocaleString() + ': ' + added + ' new, ' + updated + ' updated (checked ' + list.length + ').'
+      + (unknown.length ? '\nUnrecognized status, left as it was: ' + unknown.join(', ') : '');
     await send({ type: 'status', ok: true, msg: msg });
   }
 

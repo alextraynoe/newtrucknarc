@@ -3,7 +3,7 @@
   "name": "TRUCKNARC Sync",
   "version": "1.0.0",
   "description": "Copies new nycidling complaints (and their summons / hearing updates) into the TRUCKNARC master sheet, using the nycidling session you're already signed in to.",
-  "permissions": ["storage", "alarms", "tabs"],
+  "permissions": ["storage", "alarms", "tabs", "scripting"],
   "host_permissions": [
     "https://nycidling.azurewebsites.net/*",
     "https://idlingapi.azurewebsites.net/*",

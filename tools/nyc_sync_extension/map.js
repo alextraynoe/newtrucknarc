@@ -2,7 +2,7 @@
    (tests/synccheck.js). Loaded by content.js in the page and by the tests via vm. */
 (function (root) {
   var TZ = 'America/New_York';
-  var STATUS = { 753720003: 'Submitted', 753720008: 'NOV Sent to OATH', 753720013: 'Disqualified', 753720015: 'Citizen to Pursue', 2: 'Voided' };
+  var STATUS = { 753720003: 'Submitted', 753720008: 'NOV Sent to OATH', 753720014: 'Accepted', 753720013: 'Disqualified', 753720015: 'Citizen to Pursue', 2: 'Voided' };
   var BOROUGH = { 753720000: 'Manhattan', 753720001: 'Bronx', 753720002: 'Brooklyn', 753720003: 'Queens', 753720004: 'Staten Island' };
   var IDLING_LOCATION = { 753720000: 'Adjacent to school', 753720001: 'Bus terminal point', 753720002: 'Inside of park', 753720003: '', 753720004: 'Adjacent to park' };   // 003 = none: the export leaves it blank
 
@@ -53,7 +53,7 @@
      - sheet still says Draft / Submitted / NOV Sent to OATH, and DEP's list now says something later -> status moved
      - sheet says NOV Sent to OATH but has no summons -> summons arrived
      A status Alex set by hand in the sheet (Disqualified, Voided, Citizen to Pursue...) is never touched. */
-  var OPEN = { 'Submitted': 1, 'NOV Sent to OATH': 1, 'Draft': 1 };
+  var OPEN = { 'Submitted': 1, 'Accepted': 1, 'NOV Sent to OATH': 1, 'Draft': 1 };
   function plan(list, state) {
     var fetch = [];
     list.forEach(function (it) {
@@ -72,7 +72,8 @@
     var r = toRow(d), u = {};
     // A row exported while still a Draft is missing most of its fields (no submit date, no place): refresh all of them.
     if (s[0] === 'Draft' && r['Status'] !== 'Draft') { delete r['Complaint Number']; return r; }
-    if (OPEN[s[0]] && r['Status'] !== s[0]) u['Status'] = r['Status'];
+    // A status code this extension doesn't know yet ('Status 753720014') is never written over a real status.
+    if (OPEN[s[0]] && r['Status'] !== s[0] && !/^Status /.test(r['Status'])) u['Status'] = r['Status'];
     if (r['Summons Number'] && !s[1]) u['Summons Number'] = r['Summons Number'];
     if (r['Hearing Date'] && r['Hearing Date'] !== s[2]) u['Hearing Date'] = r['Hearing Date'];
     return Object.keys(u).length ? u : null;
