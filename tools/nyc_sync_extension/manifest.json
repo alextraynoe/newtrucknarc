@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "TRUCKNARC Sync",
+  "version": "1.0.0",
+  "description": "Copies new nycidling complaints (and their summons / hearing updates) into the TRUCKNARC master sheet, using the nycidling session you're already signed in to.",
+  "permissions": ["storage", "alarms", "tabs"],
+  "host_permissions": [
+    "https://nycidling.azurewebsites.net/*",
+    "https://idlingapi.azurewebsites.net/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://nycidling.azurewebsites.net/*"], "js": ["map.js", "content.js"], "run_at": "document_idle" }
+  ],
+  "options_page": "options.html",
+  "action": { "default_title": "TRUCKNARC Sync", "default_popup": "options.html" }
+}

@@ -89,6 +89,8 @@ function doPost(e){
     var req = JSON.parse(e.postData.contents);
     var tok = PropertiesService.getScriptProperties().getProperty('DRAFT_TOKEN');
     if(!tok || req.token !== tok) return out({ ok: false, error: 'bad or missing token (set DRAFT_TOKEN in Script properties and in TRUCKNARC Settings)' });
+    if(req.action === 'sync-state') return out(syncState_());
+    if(req.action === 'sync-apply') return out(syncApply_(req));
     var d = req.draft, files = [], missing = [];
     (d.items || []).forEach(function(it){
       try{
@@ -106,4 +108,83 @@ function doPost(e){
     GmailApp.createDraft(d.to, d.subject, d.body, { attachments: files });
     return out({ ok: true, attached: files.length, missing: missing });
   }catch(err){ return out({ ok: false, error: String(err) }); }
+}
+
+
+/* ---------- nycidling -> ATNYC tab sync (called by the TRUCKNARC Sync Chrome extension, same DRAFT_TOKEN) ----------
+   The extension reads your complaints from nycidling while you're signed in, asks 'sync-state' what the sheet already has,
+   and sends back only new complaints ('adds') and small fixes to existing rows ('updates': status moving forward, the summons number
+   arriving, the hearing date; a row exported as Draft is filled in completely). Nothing else on an existing row is ever edited, and
+   a Status you set by hand (Disqualified, Citizen to Pursue, Voided...) is left alone — the extension only moves Draft / Submitted /
+   NOV Sent to OATH forward. Columns are found by header text, so reordering them is fine. */
+var MASTER_ID = '1lNBkLryU_rbgADz3sy-UErU5eodamRgD4NnytiIQges';
+var ATNYC_GID = 161715193;
+var SYNC_DATE_COLS = { 'Date Submitted': 1, 'Hearing Date': 1, 'From': 1, 'To': 1 };
+var SYNC_TEXT_COLS = { 'Summons Number': 1, 'License Plate': 1, 'Company Zip': 1, 'Complaint Number': 1 };
+var SYNC_NUM_COLS = { 'Latitude': 1, 'Longitude': 1 };
+var SYNC_FMT = 'yyyy-MM-dd, h:mm:ss a';
+
+function syncSheet_(){
+  var sh = SpreadsheetApp.openById(MASTER_ID).getSheets().filter(function(x){ return x.getSheetId() === ATNYC_GID; })[0];
+  if(!sh) throw new Error('ATNYC tab (gid ' + ATNYC_GID + ') not found');
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function(h){ return String(h).replace(/^\s+|\s+$/g, ''); });
+  var col = {}; head.forEach(function(h, i){ col[h] = i + 1; });
+  ['Complaint Number', 'Status', 'Summons Number', 'Hearing Date'].forEach(function(h){ if(!col[h]) throw new Error('column "' + h + '" missing on the ATNYC tab'); });
+  return { sh: sh, head: head, col: col };
+}
+function syncLocal_(v){ return v instanceof Date ? Utilities.formatDate(v, 'America/New_York', SYNC_FMT) : String(v == null ? '' : v); }
+function syncParse_(str){ return Utilities.parseDate(str, 'America/New_York', SYNC_FMT); }
+
+function syncState_(){
+  var S = syncSheet_(), n = S.sh.getLastRow();
+  if(n < 2) return { ok: true, state: {}, rows: 0, nextId: 1 };
+  var w = S.sh.getLastColumn(), vals = S.sh.getRange(2, 1, n - 1, w).getValues();
+  var cC = S.col['Complaint Number'] - 1, cS = S.col['Status'] - 1, cU = S.col['Summons Number'] - 1, cH = S.col['Hearing Date'] - 1, cI = S.col['ID'] ? S.col['ID'] - 1 : -1;
+  var state = {}, maxId = 0;
+  vals.forEach(function(r){
+    var k = String(r[cC]).replace(/^\s+|\s+$/g, ''); if(!k) return;
+    state[k] = [String(r[cS]), String(r[cU]), syncLocal_(r[cH])];
+    if(cI >= 0 && typeof r[cI] === 'number' && r[cI] > maxId) maxId = r[cI];
+  });
+  return { ok: true, state: state, rows: n - 1, nextId: maxId + 1 };
+}
+
+function syncApply_(req){
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try{
+    var S = syncSheet_(), sh = S.sh, added = 0, updated = 0, skipped = 0;
+    var cur = syncState_(), have = cur.state, nextId = cur.nextId;
+    // updates first (rows keep their positions)
+    var rowOf = {}; var ids = sh.getRange(2, S.col['Complaint Number'], Math.max(sh.getLastRow() - 1, 1), 1).getValues();
+    ids.forEach(function(r, i){ rowOf[String(r[0]).replace(/^\s+|\s+$/g, '')] = i + 2; });
+    (req.updates || []).forEach(function(u){
+      var row = rowOf[u.complaint]; if(!row){ skipped++; return; }
+      Object.keys(u.fields).forEach(function(h){
+        var c = S.col[h]; if(!c) return; var v = u.fields[h], cell = sh.getRange(row, c);
+        if(SYNC_DATE_COLS[h]) { if(v) cell.setValue(syncParse_(v)); }
+        else if(SYNC_NUM_COLS[h]) { if(v !== '') cell.setValue(parseFloat(v)); }
+        else { if(SYNC_TEXT_COLS[h]) cell.setNumberFormat('@'); cell.setValue(v); }
+      });
+      updated++;
+    });
+    // new complaints, appended in the order given (oldest first)
+    var fresh = (req.adds || []).filter(function(a){ if(have[a['Complaint Number']] || rowOf[a['Complaint Number']]){ skipped++; return false; } return true; });
+    if(fresh.length){
+      var start = sh.getLastRow() + 1, w = S.head.length;
+      var grid = fresh.map(function(a, i){
+        return S.head.map(function(h){
+          if(h === 'ID') return nextId + i;
+          var v = a[h]; if(v == null || v === '') return '';
+          if(SYNC_DATE_COLS[h]) return syncParse_(v);
+          if(SYNC_NUM_COLS[h]) return parseFloat(v);
+          return v;
+        });
+      });
+      S.head.forEach(function(h, i){ if(SYNC_TEXT_COLS[h]) sh.getRange(start, i + 1, fresh.length, 1).setNumberFormat('@'); });
+      sh.getRange(start, 1, fresh.length, w).setValues(grid);
+      added = fresh.length;
+    }
+    SpreadsheetApp.flush();
+    return { ok: true, added: added, updated: updated, skipped: skipped };
+  } finally { lock.releaseLock(); }
 }

@@ -5,7 +5,7 @@
   "description": "TRUCKNARC \u2014 NYC CACP idling complaint tracker (single-file dashboard)",
   "scripts": {
     "serve": "python3 -m http.server 8765",
-    "test": "for f in test_logic blocktest smoke smoke2 smoke3 smoke4 linkcheck idbcheck mapcheck dashcheck spcheck rgrcheck tiercheck fccheck citymapcheck todaycheck; do printf '%-13s ' $f; node tests/$f.js 2>&1 | tail -1; done",
+    "test": "for f in test_logic blocktest smoke smoke2 smoke3 smoke4 linkcheck idbcheck mapcheck dashcheck spcheck rgrcheck tiercheck fccheck citymapcheck todaycheck synccheck synccheck_glue; do printf '%-13s ' $f; node tests/$f.js 2>&1 | tail -1; done",
     "pretest": "python3 -c \"import re; h=open('index.html').read(); open('tests/app.js','w').write(re.search(r'<script>(.*)</script>',h,re.S).group(1))\""
   },
   "devDependencies": {
