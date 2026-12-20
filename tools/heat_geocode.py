@@ -175,15 +175,11 @@ def geocode_text(raw, b, zipc):
     if pts: return pts[0], 'one cross street'
     return spread(b, m, zipc), 'street spread (zip)'
 
-cache = {}; stats = collections.Counter(); agg = collections.Counter(); seen = set(); total = 0
-r = csv.DictReader(open('tools/cache/heat_tickets.csv', newline=''))
-for row in r:
-    t = row['ticket_number']
-    if t in seen: continue
-    seen.add(t); total += 1
+def place_row(row, cache):
+    """-> (list of (lat, lon, weight) | None, how). Same placement the heat map has always used; cache keyed by the address."""
     b = BORO.get(row['violation_location_borough'].strip().upper())
     h = row['violation_location_house'].strip(); st = row['violation_location_street_name'].strip(); z = row['violation_location_zip_code'].strip()[:5]
-    if not b or not st: stats['no borough/street'] += 1; continue
+    if not b or not st: return None, 'no borough/street'
     if re.fullmatch(r'X+|N/?A|NONE', h.upper()): h = ''
     key = (b, h, st, z)
     if key not in cache:
@@ -200,22 +196,31 @@ for row in r:
         if res: res = [p for p in res if 40.4 < p[0] < 41.0 and -74.3 < p[1] < -73.6] or None
         if res is None and how not in ('address failed', 'unmatched street'): how = 'outside NYC'
         cache[key] = (res, how)
-    res, how = cache[key]
-    stats[how if res else 'FAILED: ' + how] += 1
-    if res:
-        for la, lo, w in res: agg[(round(la, 5), round(lo, 5))] += w
-print('tickets', total); 
-for k, v in stats.most_common(): print(f'  {v:7d}  {k}')
-placed = sum(agg.values()); print('placed', round(placed), f'({placed/total:.1%}) in', len(agg), 'distinct points')
-json.dump([[la, lo, round(n, 3)] for (la, lo), n in agg.items()], open('tools/cache/heat_points.json', 'w'))
+    return cache[key]
 
-if '--fails' in sys.argv:
-    fc = collections.Counter(); fa = collections.Counter(); fx = collections.Counter()
-    for (b, h, st, z), (res, how) in cache.items():
-        if res: continue
-        if how == 'unmatched street':
-            m, c = parse_block(st, b, z); fc[(m, tuple(c))[0]] += 1
-            if len(fx) < 400: fx[(st, m)] += 1
-        else: fa[(h, st)] += 1
-    print('UNMATCHED main streets:', fc.most_common(40)); print('ADDRESS FAIL:', list(fa.items())[:25])
-    print(list(fx.items())[:30])
+if __name__ == '__main__':
+    cache = {}; stats = collections.Counter(); agg = collections.Counter(); seen = set(); total = 0
+    r = csv.DictReader(open('tools/cache/heat_tickets.csv', newline=''))
+    for row in r:
+        t = row['ticket_number']
+        if t in seen: continue
+        seen.add(t); total += 1
+        res, how = place_row(row, cache)
+        stats[how if res else 'FAILED: ' + how] += 1
+        if res:
+            for la, lo, w in res: agg[(round(la, 5), round(lo, 5))] += w
+    print('tickets', total); 
+    for k, v in stats.most_common(): print(f'  {v:7d}  {k}')
+    placed = sum(agg.values()); print('placed', round(placed), f'({placed/total:.1%}) in', len(agg), 'distinct points')
+    json.dump([[la, lo, round(n, 3)] for (la, lo), n in agg.items()], open('tools/cache/heat_points.json', 'w'))
+
+    if '--fails' in sys.argv:
+        fc = collections.Counter(); fa = collections.Counter(); fx = collections.Counter()
+        for (b, h, st, z), (res, how) in cache.items():
+            if res: continue
+            if how == 'unmatched street':
+                m, c = parse_block(st, b, z); fc[(m, tuple(c))[0]] += 1
+                if len(fx) < 400: fx[(st, m)] += 1
+            else: fa[(h, st)] += 1
+        print('UNMATCHED main streets:', fc.most_common(40)); print('ADDRESS FAIL:', list(fa.items())[:25])
+        print(list(fx.items())[:30])

@@ -1,0 +1,27 @@
+{
+ "asOf": "2025-08-31",
+ "from_": "2022-06-01",
+ "runs": 21740,
+ "slots": 149849,
+ "blocks": 25616,
+ "vmax": 1.0,
+ "hours": [
+  5,
+  22
+ ],
+ "params": {
+  "M_SEG": 6.0,
+  "W_EMPTY": 1.0,
+  "MIN_EVID": 2.0,
+  "NEIGH_M": 300.0,
+  "NEIGH_W": 0.5,
+  "MAXD": 45.0
+ },
+ "citywidePace": [
+  2.8507721424102783,
+  2.0018529891967773
+ ],
+ "model": "street blocks",
+ "target": "g",
+ "goodCount": 3.0
+}

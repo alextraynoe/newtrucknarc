@@ -388,6 +388,19 @@
 .map-toolbar{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 10px;font-size:13px}
 .map-toolbar label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .map-key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 2px 0 6px;vertical-align:middle}
+.heat-ctl{margin:0 0 10px;padding:10px 12px;border:1px solid #e1e5ea;border-radius:9px;background:#fafbfc}
+.heat-ctl .heat-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:2px 0 8px}
+.heat-seg{display:inline-flex;border:1px solid #b9c2cc;border-radius:7px;overflow:hidden}
+.heat-seg button{border:0;background:#fff;padding:5px 11px;font-size:13px;cursor:pointer;color:#333}
+.heat-seg button+button{border-left:1px solid #b9c2cc}
+.heat-seg button.on{background:#2f6fb3;color:#fff}
+#heat-hour{flex:1 1 260px;min-width:200px;max-width:520px}
+#heat-hlabel{font-weight:600;min-width:92px}
+#heat-now{border:1px solid #b9c2cc;background:#fff;border-radius:7px;padding:4px 10px;font-size:13px;cursor:pointer}
+.heat-legend{display:flex;align-items:center;gap:8px;font-size:12px;color:#555}
+.heat-bar{width:170px;height:10px;border-radius:5px;background:linear-gradient(90deg,#3c5aff,#1ec8aa 35%,#ffe128 58%,#ff8214 80%,#d71419);border:1px solid #d5dae0}
+#heat-readout{font-size:13px;margin-top:6px;min-height:19px;color:#222}
+.heat-ctl details{margin-top:6px;font-size:12.5px;color:#555}
 .city-map{height:min(720px,72vh);min-height:380px;border-radius:9px;overflow:hidden;background:#eef1f5}
 .city-map .empty{padding:30px;text-align:center}
 
@@ -937,14 +950,27 @@
 
   <section class="tab-content" id="tab-map">
     <div class="panel">
-      <h2>Map <span class="tag" id="map-tag">citywide tickets · 1-minute blocks · your filings</span></h2>
-      <p class="desc" id="map-desc">Where idling tickets actually get written across the city, which blocks only allow <b>1 minute</b> (school and park blocks),
+      <h2>Map <span class="tag" id="map-tag">idling by time of day · 1-minute blocks · your filings</span></h2>
+      <p class="desc" id="map-desc">Where idling trucks are, hour by hour (drag the slider), which blocks only allow <b>1 minute</b> (school and park blocks),
         and where your own filings are. Your old <a id="map-mymaps" href="#" target="_blank" rel="noopener">Google My Map</a> is still there if you want it.</p>
       <div class="map-toolbar">
-        <label><input type="checkbox" id="map-heat" checked> Ticket heat map</label>
+        <label><input type="checkbox" id="map-heat" checked> Idling heat map</label>
         <label><input type="checkbox" id="map-onemin" checked> 1-minute blocks <span class="map-key"><i style="background:#7a3cf0"></i>school <i style="background:#1f9d55"></i>park</span></label>
-        <label><input type="checkbox" id="map-top"> My top 10 blocks</label>
         <label><input type="checkbox" id="map-mine"> My filings <span class="map-key"><i style="background:#2e9e4f"></i>paid <i style="background:#e0a800"></i>requested <i style="background:#3d7cc9"></i>open <i style="background:#d9534f"></i>out</span></label>
+      </div>
+      <div class="heat-ctl" id="heat-ctl">
+        <div class="heat-row">
+          <span class="heat-seg" id="heat-mode"><button type="button" data-m="time" class="on">By time of day</button><button type="button" data-m="all">Any time</button></span>
+          <span class="heat-seg" id="heat-dt"><button type="button" data-k="0" class="on">Weekday</button><button type="button" data-k="1">Weekend</button></span>
+        </div>
+        <div class="heat-row" id="heat-timerow">
+          <input type="range" id="heat-hour" min="5" max="22" step="1" value="8" aria-label="Hour of day">
+          <span id="heat-hlabel"></span><button type="button" id="heat-now">Now</button>
+        </div>
+        <div class="heat-legend"><span>rarely</span><span class="heat-bar"></span><span>trucks most of the time</span> <span id="heat-scale"></span></div>
+        <div id="heat-readout">Hover or tap the map for the number at that spot.</div>
+        <details><summary>How to read this</summary>
+          <p id="heat-about" style="margin:6px 0 0"></p></details>
       </div>
       <div id="city-map" class="city-map"><div class="empty">Open this tab to load the map…</div></div>
       <p class="desc" id="map-note" style="margin-top:8px;"></p>
@@ -6247,22 +6273,68 @@ function renderDayScore(){
    Leaflet map with four layers, all static files in data/map/ (built offline by tools/heat_*.js/py and
    tools/streets/*, the same files the iOS app bundles) plus your own filings, lazy-loaded the first time the
    tab opens — never on the sheet load path:
-     heat_points.bin  83k weighted points = every DEP + citizen-complaint (AE9x) idling ticket since 2020 (12-byte
-                      records: lat, lon, tickets as little-endian Float32), drawn log-scaled with leaflet.heat
+     heat3.bin        "HT3": 25k STREET BLOCKS, each with its own PACE (different trucks ticketed per hour of working a route; hour by hour,
+                      weekday and weekend, plus an all-day figure), rebuilt from every DEP + citizen-complaint (AE9x) idling ticket 6/2022-8/2025
+                      by chaining each day's tickets into filing runs and placing every quarter-hour along them, then assigning slots to the nearest
+                      street block (tools/heat3_model.py + heat4_segments.py).  Drawn as coloured street lines on our own canvas layer, so water and
+                      streets with no evidence stay empty.
      onemin.bin       "ONM2": 15.8k street segments where idling is limited to 1 minute (school / park blocks)
      places.json      5,157 schools / parks (name, info, footprint) — names for the 1-minute popups
-     fire_blocks.json your top-10 blocks by filings
-   The decoders are pure functions (mapDecodeHeat / mapDecodeOneMin) so tests can run them on the real files. */
-function mapDecodeHeat(buf){
-  const f = new Float32Array(buf, 0, Math.floor(buf.byteLength / 12) * 3);
-  const n = f.length / 3, ws = new Float32Array(n);
-  let total = 0;
-  for(let i = 0; i < n; i++){ ws[i] = f[i*3+2]; total += ws[i]; }
-  const sorted = Array.from(ws).sort((x, y) => x - y);
-  const wmax = Math.max(1, sorted[Math.floor(n * 0.995)] || 1);   // 99.5th percentile, so a few giant points don't flatten the rest
-  const pts = new Array(n);
-  for(let i = 0; i < n; i++) pts[i] = [f[i*3], f[i*3+1], Math.min(1, Math.log1p(ws[i]) / Math.log1p(wmax))];
-  return { pts, total: Math.round(total), n };
+   The decoders are pure functions (mapDecodeHeat3 / mapDecodeOneMin) so tests can run them on the real files. */
+function mapDecodeHeat3(buf){
+  const dv = new DataView(buf);
+  if(buf.byteLength < 16 || String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2)) !== 'HT3') return null;
+  const n = dv.getUint32(4, true), vmax = dv.getFloat32(8, true), nh = dv.getUint8(12), h0 = dv.getUint8(13);
+  const stride = 2 * nh + 2;
+  if(buf.byteLength < 16 + n * (16 + 2 + stride)) return null;
+  let o = 16;
+  const col = () => { const a = new Int32Array(buf, o, n); o += 4 * n; return a; };
+  const la1 = col(), lo1 = col(), la2 = col(), lo2 = col();
+  const dwd = new Uint8Array(buf, o, n); o += n;
+  const dwe = new Uint8Array(buf, o, n); o += n;
+  const vals = new Uint8Array(buf, o, n * stride);
+  const wm = (la, lo) => { const sl = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360, 0.5 - Math.log((1 + sl) / (1 - sl)) / (4 * Math.PI)]; };
+  const wx1 = new Float64Array(n), wy1 = new Float64Array(n), wx2 = new Float64Array(n), wy2 = new Float64Array(n);
+  const mlat = new Float64Array(n), mlon = new Float64Array(n);
+  for(let i = 0; i < n; i++){
+    const a = la1[i] / 1e5, b = lo1[i] / 1e5, c = la2[i] / 1e5, d = lo2[i] / 1e5;
+    const p = wm(a, b), q = wm(c, d); wx1[i] = p[0]; wy1[i] = p[1]; wx2[i] = q[0]; wy2[i] = q[1];
+    mlat[i] = (a + c) / 2; mlon[i] = (b + d) / 2;
+  }
+  return { n, vmax, nh, h0, stride, dwd, dwe, vals, wx1, wy1, wx2, wy2, mlat, mlon, lat1: la1, lon1: lo1, lat2: la2, lon2: lo2 };
+}
+// the byte for block i: hour h (h0..h0+nh-1) on a weekday (k=0) / weekend (k=1), or the all-day figure when h is null
+function mapHeatQ(H, i, k, h){ return H.vals[i * H.stride + (h == null ? 2 * H.nh + k : k * H.nh + (h - H.h0))]; }
+function mapHeatV(H, q){ const u = q / 255; return H.vmax * u * u; }          // share of route-hours there that were good (3+ different trucks an hour)
+const HEAT2_STOPS = [[0, 60, 90, 255, .55], [.12, 60, 90, 255, .62], [.35, 30, 200, 170, .78], [.58, 255, 225, 40, .88], [.8, 255, 130, 20, .92], [1, 215, 20, 25, .95]];
+const HEAT2_VC = 1.0;                                     // full red = every working hour good; Hunts Point's market is ~97%, Midtown/Chelsea ~94%, the median block ~62% (the 0.75 curve in mapHeatColor keeps shades visible up there)
+function mapHeatColor(v){
+  const t = Math.pow(Math.min(Math.max(v, 0), HEAT2_VC) / HEAT2_VC, 0.75);
+  for(let j = 1; j < HEAT2_STOPS.length; j++){
+    const a = HEAT2_STOPS[j - 1], b = HEAT2_STOPS[j];
+    if(t <= b[0]){ const u = (t - a[0]) / (b[0] - a[0]); return [Math.round(a[1] + (b[1] - a[1]) * u), Math.round(a[2] + (b[2] - a[2]) * u), Math.round(a[3] + (b[3] - a[3]) * u), a[4] + (b[4] - a[4]) * u]; }
+  }
+  const e = HEAT2_STOPS[HEAT2_STOPS.length - 1]; return [e[1], e[2], e[3], e[4]];
+}
+// how much to trust a block in this day type: fades out places seen on only a few visits
+function mapHeatConf(H, i, k){ return Math.min(1, Math.max(0.35, (k ? H.dwe[i] : H.dwd[i]) / 6)); }
+// New York's clock, whatever the viewer's: the hour slot and day type "right now"
+function mapNowSlot(d){
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false, weekday: 'short' }).formatToParts(d || new Date());
+  let hour = +parts.find(x => x.type === 'hour').value % 24; const wd = parts.find(x => x.type === 'weekday').value;
+  return { hour, weekend: wd === 'Sat' || wd === 'Sun' };
+}
+function mapHourLabel(h){ const f = x => ((x + 11) % 12 + 1) + (x < 12 || x === 24 ? ' AM' : ' PM'); return f(h) + '–' + f(h + 1); }
+function mapHeatAt(H, lat, lon, maxM){   // the street block nearest a point (within maxM metres, default 35), or null
+  maxM = maxM || 35; const my = 110540, mx = 111320 * Math.cos(lat * Math.PI / 180);
+  let best = -1, bd = 1e9;
+  for(let i = 0; i < H.n; i++){
+    if(Math.abs(H.mlat[i] - lat) > 0.004 || Math.abs(H.mlon[i] - lon) > 0.005) continue;
+    const ax = H.lon1[i] / 1e5 * mx, ay = H.lat1[i] / 1e5 * my, bx = H.lon2[i] / 1e5 * mx, by = H.lat2[i] / 1e5 * my, px = lon * mx, py = lat * my;
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-6, t = Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / L2));
+    const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy)); if(d < bd){ bd = d; best = i; }
+  }
+  return best >= 0 && bd <= maxM ? best : null;
 }
 function mapDecodeOneMin(buf){
   const dv = new DataView(buf);
@@ -6284,10 +6356,10 @@ function mapDecodeOneMin(buf){
   return segs;
 }
 const MAP_REC_COLORS = { paid:'#2e9e4f', requested:'#e0a800', disqualified:'#d9534f', dismissed:'#d9534f', submitted:'#8a6cf0' };
-const MAP = { map:null, ready:false, heat:null, heatLayer:null, seg:null, oneLayer:null, places:null, placePoly:null, mineLayer:null, topLayer:null, meta:null, failed:false };
+const MAP = { map:null, ready:false, heat:null, heatLayer:null, heatState:null, heatMeta:null, seg:null, oneLayer:null, places:null, placePoly:null, mineLayer:null, meta:null, failed:false };
 async function mapFetchBuf(name){ const r = await fetchWithTimeout('data/map/' + name + '?v=' + MAP_VERSION, 45000); if(!r.ok) throw new Error(name + ' HTTP ' + r.status); return r.arrayBuffer(); }
 async function mapFetchJSON(name){ const r = await fetchWithTimeout('data/map/' + name + '?v=' + MAP_VERSION, 45000); if(!r.ok) throw new Error(name + ' HTTP ' + r.status); return r.json(); }
-const MAP_VERSION = '1';
+const MAP_VERSION = '3';
 function loadScriptOnce(src){
   return new Promise(res => {
     if(document.querySelector('script[src="' + src + '"]')) return res(true);
@@ -6300,22 +6372,108 @@ function renderMapEmbed(){ // the old My Maps embed is now just a link
   if(a) a.href = 'https://www.google.com/maps/d/viewer?mid=' + encodeURIComponent(CFG.mapMid);
 }
 function mapNote(msg){ const el = document.getElementById('map-note'); if(el) el.innerHTML = msg; }
-function mapHeatRadius(z){ return Math.max(4, Math.min(26, 3 + (z - 9) * 2.2)); }
+function mapMakeHeatLayer(){
+  const Layer = L.Layer.extend({
+    onAdd(map){
+      this._map = map;
+      if(!map.getPane('heat2')){ const pn = map.createPane('heat2'); pn.style.zIndex = 350; pn.style.pointerEvents = 'none'; }
+      const c = this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); c.style.pointerEvents = 'none';
+      map.getPane('heat2').appendChild(c);
+      map.on('moveend zoomend resize', this.redraw, this); this.redraw();
+    },
+    onRemove(map){ map.off('moveend zoomend resize', this.redraw, this); L.DomUtil.remove(this._c); },
+    redraw(){
+      const map = this._map, H = MAP.heat, st = MAP.heatState; if(!map || !H || !st) return;
+      const size = map.getSize(), W = size.x * 2, HH = size.y * 2, c = this._c;
+      c.width = W; c.height = HH;
+      const org = map.containerPointToLayerPoint([-size.x / 2, -size.y / 2]); L.DomUtil.setPosition(c, org);
+      const z = map.getZoom(), world = 256 * Math.pow(2, z), po = map.getPixelOrigin();
+      const ox = po.x + org.x, oy = po.y + org.y;
+      const ctx = c.getContext('2d'), k = st.k, h = st.mode === 'time' ? st.hour : null;
+      const lut = new Array(256); for(let q = 0; q < 256; q++) lut[q] = mapHeatColor(mapHeatV(H, q));
+      const lw = Math.max(1.4, Math.min(7, (z - 9.6) * 0.75)) * 2;           // street width grows as you zoom in (canvas is 2x)
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const buckets = new Array(256); for(let q = 0; q < 256; q++) buckets[q] = [];
+      for(let i = 0; i < H.n; i++){
+        const x1 = H.wx1[i] * world - ox, y1 = H.wy1[i] * world - oy, x2 = H.wx2[i] * world - ox, y2 = H.wy2[i] * world - oy;
+        if((x1 < -40 && x2 < -40) || (y1 < -40 && y2 < -40) || (x1 > W + 40 && x2 > W + 40) || (y1 > HH + 40 && y2 > HH + 40)) continue;
+        buckets[mapHeatQ(H, i, k, h)].push(i);
+      }
+      for(const pass of [0, 1]){              // pass 0 = soft halo (what makes it read as a heat map), pass 1 = the street itself
+        ctx.lineWidth = pass ? lw : lw * 3.2;
+        for(let q = 0; q < 256; q++){         // weakest first, so the best streets sit on top
+          const list = buckets[q]; if(!list.length) continue;
+          const col = lut[q];
+          for(let j = 0; j < list.length; j++){
+            const i = list[j], a = col[3] * mapHeatConf(H, i, k) * (pass ? 1 : 0.28);
+            ctx.strokeStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + a.toFixed(3) + ')';
+            ctx.beginPath(); ctx.moveTo(H.wx1[i] * world - ox, H.wy1[i] * world - oy); ctx.lineTo(H.wx2[i] * world - ox, H.wy2[i] * world - oy); ctx.stroke();
+          }
+        }
+      }
+      c.style.filter = 'blur(' + Math.max(0.6, Math.min(4, (15 - z) * 0.9)).toFixed(1) + 'px)';
+      c.style.opacity = '1';
+    }
+  });
+  return new Layer();
+}
+function mapHeatUI(){
+  const st = MAP.heatState, H = MAP.heat; if(!st || !H) return;
+  const q = id => document.getElementById(id);
+  q('heat-hour').min = H.h0; q('heat-hour').max = H.h0 + H.nh - 1; q('heat-hour').value = st.hour;
+  q('heat-timerow').style.display = st.mode === 'time' ? '' : 'none';
+  q('heat-hlabel').textContent = mapHourLabel(st.hour) + (st.k ? ' · weekend' : ' · weekday');
+  document.querySelectorAll('#heat-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === st.mode));
+  document.querySelectorAll('#heat-dt button').forEach(b => b.classList.toggle('on', +b.dataset.k === st.k));
+  q('heat-scale').textContent = '(red = nearly every hour there is a good one)';
+  if(MAP.heatLayer) MAP.heatLayer.redraw();
+}
+function mapHeatReadout(latlng){
+  const H = MAP.heat, st = MAP.heatState, el = document.getElementById('heat-readout'); if(!H || !st || !el) return;
+  const i = mapHeatAt(H, latlng.lat, latlng.lng);
+  if(i === null){ el.textContent = 'No street with filing history there — click right on a coloured street.'; return; }
+  const k = st.k, v = mapHeatV(H, mapHeatQ(H, i, k, st.mode === 'time' ? st.hour : null)), all = mapHeatV(H, mapHeatQ(H, i, k, null));
+  const days = k ? H.dwe[i] : H.dwd[i], thin = days < 4;
+  el.innerHTML = '<b>' + Math.round(v * 100) + '% of working hours here are good ones</b> (3+ different trucks an hour) ' + (st.mode === 'time' ? 'at ' + mapHourLabel(st.hour) : 'on average') + ' (' + (k ? 'weekends' : 'weekdays') + ')' +
+    (st.mode === 'time' ? ' · all day ' + Math.round(all * 100) + '%' : '') + ' · filing routes passed this area on ' + days + (k ? ' weekend days' : ' weekdays') +
+    (thin ? ' <span style="color:#b26a00">· thin data, treat as a hint</span>' : '');
+}
 async function mapShowHeat(on){
   if(!MAP.map) return;
+  const ctl = document.getElementById('heat-ctl'); if(ctl) ctl.style.display = on ? '' : 'none';
   if(!on){ if(MAP.heatLayer) MAP.map.removeLayer(MAP.heatLayer); return; }
   try{
-    if(!MAP.heat) MAP.heat = mapDecodeHeat(await mapFetchBuf('heat_points.bin'));
-    const okPlugin = (window.L && L.heatLayer) || await loadScriptOnce('https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js');
-    if(!okPlugin || !L.heatLayer){ mapNote('The heat layer couldn\'t load (offline?). The other layers still work.'); return; }
-    if(!MAP.heatLayer){
-      const r = mapHeatRadius(MAP.map.getZoom());
-      MAP.heatLayer = L.heatLayer(MAP.heat.pts, { radius: r, blur: Math.round(r * 0.9), max: 1.0, minOpacity: 0.12,
-        gradient: { 0.15:'#fde7b0', 0.4:'#f8b34c', 0.65:'#ee6a22', 0.85:'#c42f12', 1:'#6d0f0a' } });
-      MAP.map.on('zoomend', () => { const rr = mapHeatRadius(MAP.map.getZoom()); MAP.heatLayer.setOptions({ radius: rr, blur: Math.round(rr * 0.9) }); });
+    if(!MAP.heat){
+      MAP.heat = mapDecodeHeat3(await mapFetchBuf('heat3.bin'));
+      if(!MAP.heat) throw new Error('heat3.bin is not a valid heat file');
+      try{ MAP.heatMeta = await mapFetchJSON('heat3_meta.json'); }catch(e){ MAP.heatMeta = null; }
     }
-    if(document.getElementById('map-heat').checked) MAP.heatLayer.addTo(MAP.map);
+    if(!MAP.heatState){
+      const now = mapNowSlot(), H = MAP.heat;
+      MAP.heatState = { mode: 'time', k: now.weekend ? 1 : 0, hour: Math.min(H.h0 + H.nh - 1, Math.max(H.h0, now.hour)) };
+      const about = document.getElementById('heat-about'), m = MAP.heatMeta;
+      if(about) about.innerHTML = 'Each street block is coloured by <b>how reliably trucks are there</b>: the share of working hours on it in which a filer ticketed <b>3 or more different trucks an hour</b>. Blue = rarely, red = most of the time. ' +
+        'It is rebuilt from the tickets themselves: tickets on the same day within an hour and ~1 mile of each other are one filing run, every quarter-hour of the run is placed along its route, ' +
+        'and the trucks written in it are counted (a second ticket on a company already ticketed in that run counts for less). A block shows its own record plus the same street within about 300 m, ' +
+        'and leans on the neighbourhood around it where it has little history of its own; streets nobody has filed on are left blank, and nothing is drawn on water. ' +
+        'Faint = few visits, so less certain. ' +
+        (m && m.runs ? 'Built from ' + m.runs.toLocaleString() + ' filing runs, ' + esc(m.from_) + ' to ' + esc(m.asOf) + ' (NYC issued far fewer tickets after August 2025 while its review backlog cleared, so later months are left out). ' : '') +
+        'Reliability depends partly on how fast the person filming works, so compare places with each other, not with your own rate.';
+    }
+    if(!MAP.heatLayer) MAP.heatLayer = mapMakeHeatLayer();
+    MAP.heatLayer.addTo(MAP.map);
+    mapHeatUI();
   }catch(e){ mapNote('Couldn\'t load the heat data: ' + esc(e.message)); }
+}
+function mapWireHeatControls(){
+  const q = id => document.getElementById(id);
+  const st = () => MAP.heatState;
+  q('heat-mode').addEventListener('click', ev => { const b = ev.target.closest('button'); if(!b || !st()) return; st().mode = b.dataset.m; mapHeatUI(); });
+  q('heat-dt').addEventListener('click', ev => { const b = ev.target.closest('button'); if(!b || !st()) return; st().k = +b.dataset.k; mapHeatUI(); });
+  q('heat-hour').addEventListener('input', ev => { if(!st()) return; st().hour = +ev.target.value; mapHeatUI(); });
+  q('heat-now').addEventListener('click', () => { if(!st()) return; const n = mapNowSlot(), H = MAP.heat; st().mode = 'time'; st().k = n.weekend ? 1 : 0; st().hour = Math.min(H.h0 + H.nh - 1, Math.max(H.h0, n.hour)); mapHeatUI(); });
+  MAP.map.on('mousemove', ev => { if(!MAP.heatLayer || !MAP.map.hasLayer(MAP.heatLayer)) return; const t = Date.now(); if(MAP._hrT && t - MAP._hrT < 80) return; MAP._hrT = t; mapHeatReadout(ev.latlng); });
+  MAP.map.on('click', ev => { if(MAP.heatLayer && MAP.map.hasLayer(MAP.heatLayer)) mapHeatReadout(ev.latlng); });
 }
 function mapOneMinColor(kind){ return kind === 3 ? '#d6336c' : (kind === 2 ? '#1f9d55' : '#7a3cf0'); }
 function mapDrawOneMin(){
@@ -6368,19 +6526,6 @@ function mapShowMine(on){
   MAP.mineLayer.addTo(MAP.map);
   mapNote(n + ' of your filings have coordinates.');
 }
-async function mapShowTop(on){
-  if(!MAP.map) return;
-  if(MAP.topLayer){ MAP.map.removeLayer(MAP.topLayer); MAP.topLayer = null; }
-  if(!on) return;
-  try{
-    const blocks = await mapFetchJSON('fire_blocks.json');
-    MAP.topLayer = L.layerGroup();
-    for(const b of blocks) for(const line of (b.lines || []))
-      L.polyline(line, { color: '#ff7a00', weight: 8, opacity: 0.9, renderer: MAP.canvas })
-        .bindPopup('<b>#' + b.rank + ' ' + esc(b.street) + '</b> (' + esc(b.from) + '–' + esc(b.to) + ')<br>' + b.filings + ' filings on ' + b.days + ' days · est. ' + money(b.est)).addTo(MAP.topLayer);
-    if(document.getElementById('map-top').checked) MAP.topLayer.addTo(MAP.map);
-  }catch(e){ mapNote('Couldn\'t load your top blocks: ' + esc(e.message)); }
-}
 async function mapOnTab(){
   const el = document.getElementById('city-map');
   if(!el) return;
@@ -6395,12 +6540,12 @@ async function mapOnTab(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(MAP.map);
   MAP.ready = true;
   try{ MAP.meta = await mapFetchJSON('meta.json'); }catch(e){ MAP.meta = null; }
-  mapNote(MAP.meta ? 'Heat map: ' + MAP.meta.heat.tickets.toLocaleString() + ' idling tickets since ' + MAP.meta.heat.since.slice(0, 4) + ' (as of ' + esc(MAP.meta.heat.asOf) + '). ' : '');
+  mapNote('');
+  mapWireHeatControls();
   const wire = (id, fn) => document.getElementById(id).addEventListener('change', ev => fn(ev.target.checked));
-  wire('map-heat', mapShowHeat); wire('map-onemin', mapShowOneMin); wire('map-mine', mapShowMine); wire('map-top', mapShowTop);
+  wire('map-heat', mapShowHeat); wire('map-onemin', mapShowOneMin); wire('map-mine', mapShowMine);
   mapShowHeat(document.getElementById('map-heat').checked);
   mapShowOneMin(document.getElementById('map-onemin').checked);
-  mapShowTop(document.getElementById('map-top').checked);
   mapShowMine(document.getElementById('map-mine').checked);
 }
 
