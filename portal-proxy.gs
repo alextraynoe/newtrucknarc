@@ -25,7 +25,9 @@ function parse_(html){
   if(!st) return null;
   var bal = html.match(/Balance Due:[\s\S]{0,60}?<td>\s*([\d,.]+)/i);
   var res = html.match(/Hearing Result:[\s\S]{0,40}?<td[^>]*>\s*([^<]*)<\/td>/i);
-  return [st[1].replace(/\s+$/, ''), bal ? parseFloat(bal[1].replace(/,/g, '')) : null, res ? res[1].replace(/^\s+|\s+$/g, '') : ''];
+  // 4th value: the portal's current Hearing Date as YYYY-MM-DD ('' if none). A RESCHEDULED case shows its NEW date here.
+  var hd = html.match(/Hearing Date:\s*<\/td>\s*<td[^>]*>\s*(\d{2})\/(\d{2})\/(\d{4})/i);
+  return [st[1].replace(/\s+$/, ''), bal ? parseFloat(bal[1].replace(/,/g, '')) : null, res ? res[1].replace(/^\s+|\s+$/g, '') : '', hd ? hd[3] + '-' + hd[1] + '-' + hd[2] : ''];
 }
 
 function doGet(e){
@@ -187,4 +189,53 @@ function syncApply_(req){
     SpreadsheetApp.flush();
     return { ok: true, added: added, updated: updated, skipped: skipped };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- keep the portal snapshot current (a real timer instead of GitHub's unreliable cron) ----------
+   GitHub's own every-30-minutes schedule has been running every 3-10 hours. Google's timers are punctual, so this asks GitHub to run the
+   "portal-snapshot" workflow (.github/workflows/portal.yml, which reads every unresolved summons off the portal and publishes
+   portal.json) every 15 minutes. GitHub still does the reading (2,000+ fetches would blow Apps Script's daily quota).
+
+   One-time setup:
+   1. github.com → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: ONLY
+      alextraynoe/newtrucknarc. Permissions → Repository → Actions: Read and write (nothing else). Expiry: up to a year.
+   2. This project → Project Settings (gear) → Script properties → add GH_TOKEN = that token. (Never paste it into code or the repo.)
+   3. Pick `installSnapshotTrigger` in the function dropdown above the editor → Run (approve the permissions once).
+   To stop it: run `removeSnapshotTrigger`. To test without waiting: run `triggerSnapshot` and check the repo's Actions tab.
+   Run `snapshotStatus` any time to see the token works and how old the published snapshot is. */
+var SNAP_REPO = 'alextraynoe/newtrucknarc';
+var SNAP_WORKFLOW = 'portal.yml';
+var SNAP_EVERY_MIN = 15;   // Apps Script allows 1, 5, 10, 15 or 30
+
+function triggerSnapshot(){
+  var tok = PropertiesService.getScriptProperties().getProperty('GH_TOKEN');
+  if(!tok){ console.error('GH_TOKEN is not set in Script properties'); return 'no token'; }
+  var r = UrlFetchApp.fetch('https://api.github.com/repos/' + SNAP_REPO + '/actions/workflows/' + SNAP_WORKFLOW + '/dispatches', {
+    method: 'post', muteHttpExceptions: true, contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({ ref: 'main' })
+  });
+  var code = r.getResponseCode();   // 204 = started
+  if(code !== 204) console.error('GitHub answered ' + code + ': ' + r.getContentText().slice(0, 300));
+  return code;
+}
+
+function installSnapshotTrigger(){
+  removeSnapshotTrigger();
+  ScriptApp.newTrigger('triggerSnapshot').timeBased().everyMinutes(SNAP_EVERY_MIN).create();
+  console.log('Installed: portal snapshot requested every ' + SNAP_EVERY_MIN + ' minutes. Testing once now → ' + triggerSnapshot());
+}
+
+function removeSnapshotTrigger(){
+  ScriptApp.getProjectTriggers().forEach(function(t){ if(t.getHandlerFunction() === 'triggerSnapshot') ScriptApp.deleteTrigger(t); });
+}
+
+function snapshotStatus(){
+  var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + SNAP_REPO + '/portal-data/portal.json?t=' + Date.now(), { muteHttpExceptions: true });
+  var j = JSON.parse(r.getContentText());
+  var ageMin = Math.round((Date.now() - new Date(j.generated).getTime()) / 60000);
+  var triggers = ScriptApp.getProjectTriggers().filter(function(t){ return t.getHandlerFunction() === 'triggerSnapshot'; }).length;
+  var msg = 'Snapshot generated ' + j.generated + ' (' + ageMin + ' min ago), ' + j.ok + '/' + j.count + ' summonses; timers installed: ' + triggers +
+            '; GH_TOKEN set: ' + !!PropertiesService.getScriptProperties().getProperty('GH_TOKEN');
+  console.log(msg); return msg;
 }

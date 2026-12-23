@@ -176,10 +176,28 @@ function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], bridge
     t('snapshot: button is usable again', p.$('#btn-refresh').disabled, false);
   }
 
+  // ---- 5b2. the portal's hearing date reaches the row: a RESCHEDULED ticket's NEW date (NYC's bulk data and the sheet lag it) ----
+  {
+    const s5 = sum(5), s6 = sum(6);
+    const snapshot = { generated: new Date().toISOString(), count: 2, ok: 2, rows: { [String(s5).padStart(10, '0')]: ['RESCHEDULED', null, '', '2027-02-09'], [String(s6).padStart(10, '0')]: ['HEARING SCHEDULED', null, '', ''] } };
+    const p = makePage({ rows: 8, snapshot });
+    await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 8);
+    const m = p.win.__get('appData').merged;
+    const r5 = m.find(r => r.summons === s5), r6 = m.find(r => r.summons === s6);
+    t('portal hearing date: a RESCHEDULED row shows the portal\'s new date', [r5.hearingStatus, r5.hearingDate], ['RESCHEDULED', '2/9/2027']);
+    t('portal hearing date: a row whose portal answer has no date keeps the sheet\'s', r6.hearingDate !== '2/9/2027', true);
+    // status already RESCHEDULED, portal moves the date again: the date alone updates (and is logged)
+    const apply = (noLog) => p.win.__get('applyPortalDetail')(m.find(r => r.summons === s5), { status: 'RESCHEDULED', balanceDue: null, hearingResult: '', hearingDate: '2027-03-01' }, p.win.__get('loadPIFLedger')(), true, noLog);
+    await apply(false);
+    t('portal hearing date: a date-only move is applied', m.find(r => r.summons === s5).hearingDate, '3/1/2027');
+    t('portal hearing date: and logged as a hearing_date change', p.win.__get('appData').changeLog.some(c => c.summons === s5 && c.type === 'hearing_date' && c.after === '3/1/2027'), true);
+    t('portal hearing date: the same date again changes nothing', await apply(true), false);
+  }
+
   // ---- 5c. the snapshot / live check also update the Self-Pursue tab's own status ----
   {
     const s1 = sum(40), s2 = sum(41);
-    const snapshot = { generated: new Date().toISOString(), count: 2, ok: 2, rows: { [s1]: ['PAID IN FULL', 0, ''], [s2]: ['RESCHEDULED', 350, ''] } };
+    const snapshot = { generated: new Date().toISOString(), count: 2, ok: 2, rows: { [s1]: ['PAID IN FULL', 0, ''], [s2]: ['RESCHEDULED', 350, '', '2027-02-09'] } };
     const p = makePage({ rows: 5, snapshot });
     await until(() => !p.$('#btn-refresh').disabled && p.win.__get('appData').merged.length === 5);
     p.win.__get('appData').sp = { sheet: [{ 'Summons Number': s1, 'Company Name': 'SP ONE' }, { 'Summons Number': s2, 'Company Name': 'SP TWO' }], oath: { [s2]: { summons: s2, hearingStatus: 'DOCKETED', hearingResult: '', hearingDate: '', penalty: 350, paidAmount: 0, balanceDue: 350 } } };
@@ -189,6 +207,7 @@ function makePage({ rows, socrata = 'ok', proxy = false, portalPaid = [], bridge
     t('self-pursue snapshot: summary mentions the cases', /Self-pursue: 2 cases, 2 changed/.test(p.calls.alerts[0] || ''), true);
     t('self-pursue snapshot: a case not in OATH yet gets the portal status', o[s1].hearingStatus, 'PAID IN FULL');
     t('self-pursue snapshot: an existing OATH entry is updated, keeping its amounts', [o[s2].hearingStatus, o[s2].penalty], ['RESCHEDULED', 350]);
+    t('self-pursue snapshot: a RESCHEDULED case takes the portal\'s new hearing date and drops the stale time', [o[s2].hearingDate, o[s2].hearingTime || ''], ['2027-02-09', '']);
     t('self-pursue snapshot: paid case is in the sticky ledger as portal-confirmed', (JSON.parse(p.win.localStorage.getItem('truckNarcPIFLedger') || '{}')[s1] || {}).source, 'portal');
   }
   {

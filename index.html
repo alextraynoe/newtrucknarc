@@ -3123,11 +3123,13 @@ function parsePortalDetail(html){
   const statusM = html.match(/Status of Summons\/Notice:[\s\S]{0,40}?<td>\s*([A-Z][A-Z \/]*)/i);
   const balanceM = html.match(/Balance Due:[\s\S]{0,60}?<td>\s*([\d,.]+)/i);
   const resultM = html.match(/Hearing Result:[\s\S]{0,40}?<td[^>]*>\s*([^<]*)<\/td>/i);
+  const dateM = html.match(/Hearing Date:\s*<\/td>\s*<td[^>]*>\s*(\d{2})\/(\d{2})\/(\d{4})/i);
   if(!statusM) return null; // page loaded but didn't have the "More Details" section — nothing usable
   return {
     status: statusM[1].trim(),
     balanceDue: balanceM ? numFrom(balanceM[1]) : null,
-    hearingResult: resultM ? resultM[1].trim() : null
+    hearingResult: resultM ? resultM[1].trim() : null,
+    hearingDate: dateM ? dateM[3] + '-' + dateM[1] + '-' + dateM[2] : ''   // the portal's current hearing date, ISO
   };
 }
 /* The portal's answer to one summons as the app uses it: {status, balanceDue, hearingResult} | null (no record). */
@@ -3147,7 +3149,7 @@ async function fetchPortalViaBridge(list){
       if(v == null) continue;                       // the bridge couldn't read it — leave it unknown
       if(Array.isArray(v)){ out[sm] = v; continue; }
       const d = parsePortalDetail(String(v));       // old bridge: raw page HTML
-      if(d && d.status) out[sm] = [d.status, d.balanceDue, d.hearingResult || ''];
+      if(d && d.status) out[sm] = [d.status, d.balanceDue, d.hearingResult || '', d.hearingDate || ''];
     }
   }catch(e){ /* unreachable / not a deployed web app — caller reports it */ }
   return out;
@@ -3156,15 +3158,40 @@ async function fetchPortalViaBridge(list){
    confirmation goes straight into the ledger (synchronously — localStorage), and a non-paid answer
    never downgrades a ticket the ledger already knows is paid. quiet = the caller persists/renders
    once at the end (snapshot path); otherwise each fix is written and rendered as it lands. */
+/* The portal's hearing date (ISO "2027-02-09") as the sheet writes it ("2/9/2027"), or '' when the portal gave none or it's the same
+   day the row already has. The portal is the freshest word: a RESCHEDULED ticket shows its new date there days before NYC's bulk
+   dataset (and long before the sheet) does. */
+function portalHearingDateText(iso, current){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); if(!m) return '';
+  const next = new Date(+m[1], +m[2] - 1, +m[3]);
+  const cur = current ? parseDate(current) : null;
+  if(cur && cur.getFullYear() === next.getFullYear() && cur.getMonth() === next.getMonth() && cur.getDate() === next.getDate()) return '';
+  return (next.getMonth() + 1) + '/' + next.getDate() + '/' + next.getFullYear();
+}
 async function applyPortalDetail(rec, detail, pifLedger, quiet, noLog){
   if(detail && detail.status && isPIFText(detail.status) &&
      recordPIF(pifLedger, rec, 'portal', { status: detail.status, balanceDue: detail.balanceDue })) savePIFLedger(pifLedger);
   const wouldDowngrade = detail && detail.status && pifLedger[rec.summons] && !isPIFText(detail.status);
-  if(!(detail && detail.status && !wouldDowngrade && detail.status !== rec.hearingStatus)) return false;
+  const newDate = detail && detail.status && !wouldDowngrade ? portalHearingDateText(detail.hearingDate, rec.hearingDate) : '';
+  const statusChanged = !!(detail && detail.status && !wouldDowngrade && detail.status !== rec.hearingStatus);
+  if(!statusChanged && !newDate) return false;
+  if(!statusChanged){ // the portal moved the hearing date but the status text is the same (e.g. already RESCHEDULED)
+    const before = rec.hearingDate || '—';
+    rec.hearingDate = newDate; rec._liveConfirmed = true; classifyRow(rec);
+    if(!noLog){
+      appData.changeLog.unshift({ ts: new Date().toISOString(), dataset: rec.dataset, summons: rec.summons, company: rec.company, type:'hearing_date', before, after: rec.hearingDate });
+      appData.changeLog = appData.changeLog.slice(0, CHANGE_LOG_CAP);
+      appData.lastDiffCount = (appData.lastDiffCount || 0) + 1;
+    }
+    SURV = null;
+    if(!quiet){ await persistCache(); renderAll(); }
+    return true;
+  }
   const beforeStatus = rec.hearingStatus || '—';
   rec.hearingStatus = detail.status;
   if(detail.hearingResult) rec.hearingResult = detail.hearingResult;
   if(detail.balanceDue != null) rec.balanceDue = detail.balanceDue;
+  if(newDate) rec.hearingDate = newDate;
   rec._liveConfirmed = true;
   rec.payout = payoutFor(rec);
   classifyRow(rec);
@@ -3202,7 +3229,7 @@ function portalSnapshotDetail(snap, summons){
   const k = String(summons).trim().toUpperCase().padStart(10,'0'); // keys keep their letter suffix (000975331M)
   if(!(k in snap.rows)) return undefined;
   const v = snap.rows[k];
-  return v == null ? null : { status: v[0], balanceDue: v[1], hearingResult: v[2] };
+  return v == null ? null : { status: v[0], balanceDue: v[1], hearingResult: v[2], hearingDate: v[3] || '' };
 }
 /* Self-pursue cases keep their own status in sp.oath (OATH's bulk dataset, up to a day behind the
    portal); the portal is the fresher word, so the snapshot overwrites those entries. */
@@ -3218,10 +3245,12 @@ function applyPortalSnapshotSP(snap, sp, pifLedger){
     const o = sp.oath[c.summons] || (sp.oath[c.summons] = { summons: c.summons, hearingStatus: '', hearingResult: '', hearingDate: '', penalty: 0, paidAmount: 0, balanceDue: null, decisionDate: '', violationAmount: 0, code: '' });
     if(isPIFText(d.status) && recordPIF(pifLedger, o, 'portal', { status: d.status, balanceDue: d.balanceDue })) savePIFLedger(pifLedger);
     if(pifLedger[c.summons] && !isPIFText(d.status)) continue; // sticky: never move a paid case backwards
-    if(d.status !== o.hearingStatus || (d.hearingResult && d.hearingResult !== o.hearingResult)){
+    const newDate = portalHearingDateText(d.hearingDate, o.hearingDate);
+    if(d.status !== o.hearingStatus || (d.hearingResult && d.hearingResult !== o.hearingResult) || newDate){
       o.hearingStatus = d.status;
       if(d.hearingResult) o.hearingResult = d.hearingResult;
       if(d.balanceDue != null) o.balanceDue = d.balanceDue;
+      if(newDate){ o.hearingDate = d.hearingDate; o.hearingTime = ''; }   // the portal gives a date, not a time
       o._liveConfirmed = true;
       fixed++;
     }
@@ -3679,7 +3708,7 @@ function spOathRow(raw){
   return {
     summons: String(raw.ticket_number || ''), _liveConfirmed: true,
     hearingStatus: raw.hearing_status || '', hearingResult: raw.hearing_result || '',
-    hearingDate: raw.hearing_date || '',
+    hearingDate: raw.hearing_date || '', hearingTime: raw.hearing_time || '',
     penalty: numFrom(raw.penalty_imposed), paidAmount: numFrom(raw.paid_amount),
     balanceDue: (raw.balance_due == null || raw.balance_due === '') ? null : numFrom(raw.balance_due),
     decisionDate: raw.decision_date || raw.date_judgment_docketed || '',
@@ -3708,6 +3737,20 @@ function spPenaltyCollected(o){
   if(paid <= 0) return 0;
   return o.penalty > 0 ? Math.min(o.penalty, paid) : paid;
 }
+// "08:30:00" -> "8:30 AM" (OATH's hearing_time).
+function spTimeLabel(t){
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); if(!m) return '';
+  const h = +m[1]; return (h % 12 || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+// The OATH status as shown to the user. A RESCHEDULED case says WHEN: "RESCHEDULED → 1/25/2027 8:30 AM". If OATH's data hasn't
+// posted the new date yet (it still matches the sheet, or is in the past) it says so instead of showing a stale date.
+function spStatusText(v, now){
+  const base = v.statusLabel;
+  if(!/RESCHEDULED/i.test(base)) return base;
+  const today = now ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : new Date(new Date().setHours(0,0,0,0));
+  if(v.moved && v.hearing && v.hearing >= today) return base + ' → ' + fmtDateMDY(v.hearing) + (spTimeLabel(v.o && v.o.hearingTime) ? ' ' + spTimeLabel(v.o.hearingTime) : '');
+  return base + ' — new date not posted yet';
+}
 function spBuildViews(cases, oathMap, shareReq, now){
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return cases.map(c => {
@@ -3716,8 +3759,11 @@ function spBuildViews(cases, oathMap, shareReq, now){
     const hearing = (o && o.hearingDate && parseDate(o.hearingDate)) || parseDate(c.hearingDate);
     const decided = !!o && spDecided(o), paid = !!o && spPaid(o);
     const requested = !!(shareReq && c.summons && shareReq[c.summons]);
+    // Moved = OATH has a hearing date and it differs from the sheet's (the case was RESCHEDULED).
+    const sheetHearing = c.hearingDate ? parseDate(c.hearingDate) : null;
+    const moved = !!(o && o.hearingDate && sheetHearing && hearing && spDayKey(sheetHearing) !== spDayKey(hearing));
     return {
-      c, o, hearing, hearingKey: hearing ? spDayKey(hearing) : '', decided, paid, requested,
+      c, o, hearing, hearingKey: hearing ? spDayKey(hearing) : '', sheetHearing, moved, decided, paid, requested,
       stage: spStage(c, o, requested),
       statusLabel: !c.summons ? 'No summons # yet' : (!o ? 'Not in OATH yet' : (o.hearingStatus || 'In OATH')),
       share: paid ? spPenaltyCollected(o) * SP_SHARE : 0,
@@ -4318,8 +4364,8 @@ function renderSelfPursue(){
       return `<tr class="${changed(v) ? 'sp-changed' : ''}">
         <td>${v.c.summons ? `<a href="${esc(spTicketFinderUrl(v.c.summons))}" target="_blank" rel="noopener">${esc(v.c.summons)}</a>` : esc(v.c.complaint) || '—'}</td>
         <td>${esc(v.c.company) || '—'}</td><td>${esc(spOffenseLabel(v))}</td>
-        <td>${v.hearing ? esc(fmtDateMDY(v.hearing)) : '—'}${moved ? ` <span title="The sheet says ${esc(v.c.hearingDate)}; OATH has it rescheduled">↻</span>` : ''}</td>
-        <td>${esc(v.statusLabel)}${changed(v) ? '<span class="sp-chg">changed</span>' : ''}</td>
+        <td>${v.hearing ? esc(fmtDateMDY(v.hearing)) : '—'}${moved ? ` <span class="sp-dim" title="The sheet says ${esc(v.c.hearingDate)}; OATH has it rescheduled">↻ was ${esc(fmtDateMDY(sheetKey))}</span>` : ''}</td>
+        <td>${esc(spStatusText(v))}${changed(v) ? '<span class="sp-chg">changed</span>' : ''}</td>
         <td>${esc(o ? o.hearingResult : '') || '—'}</td>
         <td>${o ? money(o.penalty) : '—'}</td><td>${o ? money(o.paidAmount) : '—'}</td><td>${o && o.balanceDue != null ? money(o.balanceDue) : '—'}</td>
         <td>${linkCell(v)}</td></tr>`;
@@ -4410,8 +4456,8 @@ function renderSelfPursue(){
       const sheetDay = v.o && v.c.hearingDate ? parseDate(v.c.hearingDate) : null;
       const moved = sheetDay && v.hearing && spDayKey(sheetDay) !== v.hearingKey;
       return `<div class="sp-day-card"><h3>${esc(v.c.company) || '—'} · ${v.c.summons ? `<a href="${esc(spTicketFinderUrl(v.c.summons))}" target="_blank" rel="noopener">${esc(v.c.summons)}</a>` : esc(v.c.complaint)}</h3>
-        ${moved ? row('Rescheduled', 'OATH moved this hearing from ' + esc(fmtDateMDY(sheetDay)) + ' to ' + esc(fmtDateMDY(v.hearing))) : ''}
-        ${row('OATH status', esc(v.statusLabel) + (v.o && v.o.hearingResult ? ' · ' + esc(v.o.hearingResult) : ''))}
+        ${moved ? row('Rescheduled', 'OATH moved this hearing from ' + esc(fmtDateMDY(sheetDay)) + ' to ' + esc(fmtDateMDY(v.hearing)) + (spTimeLabel(v.o && v.o.hearingTime) ? ' at ' + esc(spTimeLabel(v.o.hearingTime)) : '')) : ''}
+        ${row('OATH status', esc(spStatusText(v)) + (v.o && v.o.hearingResult ? ' · ' + esc(v.o.hearingResult) : ''))}
         ${row('Plate', esc(plate))}${row('Idling window', esc(win))}
         ${row('Offense', esc(spOffenseLabel(v)) !== '—' ? esc(spOffenseLabel(v)) + (v.c.mailIn ? ' · mail-in ' + esc(v.c.mailIn) : '') : '')}
         ${row('Evidence', evidence)}

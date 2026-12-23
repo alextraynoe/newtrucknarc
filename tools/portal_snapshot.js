@@ -5,7 +5,7 @@
    usage: node tools/portal_snapshot.js <forecast.json> <out.json> [concurrency=40]
 
    Summons list = every item in the nightly forecast (all unresolved filings). Output:
-   { generated, count, ok, rows: { "0223137173": [status, balanceDue, hearingResult], ... } }
+   { generated, count, ok, rows: { "0223137173": [status, balanceDue, hearingResult, hearingDateISO], ... } }  (4th = the portal's Hearing Date as YYYY-MM-DD, '' if none)
    A row the portal answers "No Record Available" is stored as null; a request that failed is left
    out entirely so the site treats it as "unknown", not "no record". */
 const fs = require('fs');
@@ -54,7 +54,9 @@ function parse(html){
   if(!st) return undefined; // page without the details section — treat as a failed read
   const bal = html.match(/Balance Due:[\s\S]{0,60}?<td>\s*([\d,.]+)/i);
   const res = html.match(/Hearing Result:[\s\S]{0,40}?<td[^>]*>\s*([^<]*)<\/td>/i);
-  return [st[1].trim(), bal ? parseFloat(bal[1].replace(/,/g, '')) : null, res ? res[1].trim() : null];
+  // The portal's current hearing date (a RESCHEDULED case shows its NEW date here, days before NYC's bulk dataset catches up).
+  const hd = html.match(/Hearing Date:\s*<\/td>\s*<td[^>]*>\s*(\d{2})\/(\d{2})\/(\d{4})/i);
+  return [st[1].trim(), bal ? parseFloat(bal[1].replace(/,/g, '')) : null, res ? res[1].trim() : null, hd ? hd[3] + '-' + hd[1] + '-' + hd[2] : ''];
 }
 async function one(s){
   const url = `https://a820-ecbticketfinder.nyc.gov/getViolationbyID.action?searchViolationObject.violationNo=${s}&searchViolationObject.searchType=violationNumber&submit=Search`;
@@ -80,6 +82,21 @@ async function one(s){
       if(p !== undefined){ rows[s] = p; ok++; }
     }
   }));
+  // The portal throttles bursts (runs at 40 parallel have come back 80-85% answered). Re-ask the misses gently — fewer at a time,
+  // a pause between passes — so one throttled burst doesn't throw away a whole run (it used to: 5 of the last 30 runs failed that way).
+  for(let pass = 1; pass <= 3 && ok < list.length; pass++){
+    const missing = list.filter(s => !(s in rows));
+    if(!missing.length) break;
+    console.log(`retry pass ${pass}: ${missing.length} unanswered, 8 at a time`);
+    await new Promise(r => setTimeout(r, 3000 * pass));
+    let j = 0;
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      while(j < missing.length){
+        const s = missing[j++]; const p = await one(s);
+        if(p !== undefined){ rows[s] = p; ok++; }
+      }
+    }));
+  }
   // refuse to publish a mostly-failed run
   if(ok < list.length * 0.9){ console.error(`only ${ok}/${list.length} answered — not writing`); process.exit(1); }
   fs.writeFileSync(outPath, JSON.stringify({ generated: new Date().toISOString(), count: list.length, ok, rows }));
