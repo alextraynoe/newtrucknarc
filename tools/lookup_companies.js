@@ -15,11 +15,10 @@ const EXTRA_TABS = ['879915234', '1900607470'];   // Requested, Paid (used by bu
 
 /* ---- app helpers (ctKey etc.) straight from index.html, so keys match the app exactly ---- */
 function loadApp(){
-  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  let src = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  // logic only, written by tools/site_build.js from the private page source
+  let src = fs.readFileSync(path.join(ROOT, 'tools/app_core.js'), 'utf8');
   const nycFile = path.join(ROOT, 'data', 'company_nyc.json');   // from tools/company_nyc.js; the copy inside index.html is only the fallback
   const snap = fs.existsSync(nycFile) ? JSON.parse(fs.readFileSync(nycFile, 'utf8')) : JSON.parse(src.match(/let CT_SNAPSHOT = (\{[\s\S]*?\});\nfunction ctSnapshotData/)[1]);
-  src = src.slice(0, src.indexOf('/* ============================== RENDER: HOME'));
   const sb = { localStorage:{getItem:()=>null,setItem(){},removeItem(){}}, location:{protocol:'https:'}, document:{getElementById:()=>({textContent:'',className:'',insertAdjacentElement(){}})}, console, structuredClone:o=>JSON.parse(JSON.stringify(o)), fetch(){}, AbortController:class{constructor(){this.signal=null}abort(){}}, setTimeout, clearTimeout };
   vm.createContext(sb); vm.runInContext(src, sb);
   return { sb, snap };

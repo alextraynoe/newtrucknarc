@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>TruckNarc</title>
+<link rel="icon" type="image/png" href="img/app-icon.png">
+<link rel="apple-touch-icon" href="img/app-icon.png">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fa;color:#1f2733;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{width:min(340px,calc(100vw - 40px));text-align:center}
+  img{width:84px;border-radius:19px}
+  h1{font-size:24px;margin:14px 0 20px}
+  form{display:grid;gap:11px;text-align:left}
+  label{font-size:13px;color:#5b6779;display:grid;gap:4px}
+  input{font:inherit;padding:11px 12px;border:1px solid #cdd6e4;border-radius:10px;background:#fff;color:inherit}
+  input:focus-visible,button:focus-visible{outline:3px solid #9cc2ec;outline-offset:1px}
+  button{font:inherit;font-weight:700;margin-top:5px;padding:12px;border:0;border-radius:10px;background:#ff6b35;color:#fff;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  #msg{min-height:1.5em;margin:14px 0 0;color:#b3372a;font-size:14.5px}
+  #msg.ok{color:#5b6779}
+</style>
+</head>
+<body>
+<main>
+  <img src="img/app-icon.png" alt="">
+  <h1>TruckNarc</h1>
+  <form id="f" hidden>
+    <label>Name<input id="u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Password<input id="p" type="password" autocomplete="current-password" required></label>
+    <button id="b">Sign in</button>
+  </form>
+  <p id="msg" class="ok" role="status">Opening…</p>
+</main>
+<script>
+/* The real page is site.enc, scrambled (AES-256-GCM). Its key sits in the owner's private corner of the app's database, which only that
+   account can read. Signing in fetches the key once and keeps it in this browser, unreadable to scripts, until "Sign out". */
+(function(){
+  const API = 'AIzaSyCzoBwzh9ExorWRLSHzzNJ8aKUMWFd09rU', FS = 'https://firestore.googleapis.com/v1/projects/trucknarc/databases/(default)/documents/users/';
+  const $ = id => document.getElementById(id), say = (t, ok) => { $('msg').textContent = t; $('msg').className = ok ? 'ok' : ''; };
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open('tnSite', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const store = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('k', mode), q = fn(t.objectStore('k')); t.oncomplete = () => { d.close(); ok(q && q.result); }; t.onerror = t.onabort = () => { d.close(); no(t.error); }; }); };
+  async function timed(url, o){ const c = new AbortController(), t = setTimeout(() => c.abort(), 25000); try{ return await fetch(url, Object.assign({ signal: c.signal }, o)); } finally { clearTimeout(t); } }
+  const form = () => { $('f').hidden = false; ($('u').value ? $('p') : $('u')).focus(); };
+
+  window.tnSignOut = async () => { try{ await store('readwrite', s => s.delete('key')); }catch(e){} try{ indexedDB.deleteDatabase('truckNarcDB'); }catch(e){} location.reload(); };
+
+  async function openSite(key){
+    const r = await timed('site.enc?v=__BUILD__'); if(!r.ok) throw new Error('page');
+    const d = new Uint8Array(await r.arrayBuffer());
+    let z; try{ z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12) }, key, d.subarray(12)); }catch(e){ throw new Error('key'); }
+    const html = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    window.TN_KEY = key;
+    document.open(); document.write(html); document.close();
+  }
+  async function signIn(name, password){
+    const r = await timed('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: name.trim().toLowerCase() + '@users.trucknarc.app', password, returnSecureToken: true }) });
+    const j = await r.json();
+    if(!r.ok){ const m = (j.error && j.error.message) || ''; throw new Error(/TOO_MANY/.test(m) ? 'Too many tries. Wait a few minutes and try again.' : /INVALID|NOT_FOUND|MISSING/.test(m) ? 'That name and password don’t match.' : 'Sign-in isn’t working right now. Try again soon.'); }
+    const url = FS + j.localId + '/site/key', auth = { Authorization: 'Bearer ' + j.idToken };
+    let k = await timed(url, { headers: auth });
+    if((k.status === 404 || k.status === 403) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && name.trim().toLowerCase() === 'alex'){      // one-time setup, on the owner's own computer only
+      const own = await fetch('/__key').then(x => x.ok ? x.text() : ''); if(own){
+        const w = await timed(url, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify({ fields: { k: { stringValue: own.trim() } } }) });
+        if(!w.ok) throw new Error('The key couldn’t be saved to your account.'); k = await timed(url, { headers: auth }); } }
+    if(!k.ok) throw new Error('This account can’t open the site.');
+    return crypto.subtle.importKey('raw', b64((await k.json()).fields.k.stringValue), 'AES-GCM', false, ['decrypt']);
+  }
+  $('f').addEventListener('submit', async ev => {
+    ev.preventDefault(); $('b').disabled = true; say('Signing in…', true);
+    try{ const key = await signIn($('u').value, $('p').value); $('p').value = ''; try{ await store('readwrite', s => s.put(key, 'key')); }catch(e){} say('Opening…', true); await openSite(key); }
+    catch(e){ say(e.message === 'key' ? 'The site was locked with a newer key than your account has.' : e.message === 'page' || e.name === 'AbortError' || e instanceof TypeError ? 'Can’t reach the site. Check your connection.' : e.message); $('b').disabled = false; }
+  });
+  (async () => {
+    if(!(window.crypto && crypto.subtle && window.DecompressionStream)){ say('This browser is too old to open the site.'); return; }
+    let key; try{ key = await store('readonly', s => s.get('key')); }catch(e){}
+    if(!key){ say('', true); form(); return; }
+    try{ await openSite(key); }
+    catch(e){ if(e.message === 'key'){ try{ await store('readwrite', s => s.delete('key')); }catch(x){} say('Please sign in again.', true); } else say('Can’t reach the site. Check your connection, then reload.'); form(); }
+  })();
+})();
+</script>
+</body>
+</html>

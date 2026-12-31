@@ -68,12 +68,11 @@ const spearman = (a, b) => pearson(ranks(a), ranks(b));
 let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
 
 /* ---- load ---- */
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-let src = html.match(/<script>([\s\S]*)<\/script>/)[1];
+// logic only, written by tools/site_build.js from the private page source
+let src = fs.readFileSync(path.join(ROOT, 'tools/app_core.js'), 'utf8');
 // NYC side of the table: data/company_nyc.json (tools/company_nyc.js, from the bulk OATH download); the copy built into index.html is only the fallback
 const nycFile = path.join(ROOT, 'data', 'company_nyc.json');
 const snap = fs.existsSync(nycFile) ? JSON.parse(fs.readFileSync(nycFile, 'utf8')) : JSON.parse(src.match(/let CT_SNAPSHOT = (\{[\s\S]*?\});\nfunction ctSnapshotData/)[1]);
-src = src.slice(0, src.indexOf('/* ============================== RENDER: HOME'));
 const sb = { localStorage:{getItem:()=>null,setItem(){},removeItem(){}}, location:{protocol:'https:'}, document:{getElementById:()=>({textContent:'',className:'',insertAdjacentElement(){}})}, console, structuredClone:o=>JSON.parse(JSON.stringify(o)), fetch(){}, AbortController:class{constructor(){this.signal=null}abort(){}}, setTimeout, clearTimeout };
 vm.createContext(sb); vm.runInContext(src, sb);
 { const xwf = path.join(ROOT, 'company_crosswalk.json'); if(fs.existsSync(xwf)) sb.ctSetCrosswalk(JSON.parse(fs.readFileSync(xwf, 'utf8')).groups); }   // idling.nyc's curated groups

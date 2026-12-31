@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
-"""Where-you-find-trucks heat map -> map tiles (site Map tab + iOS app).   (12/30/2026, replaces the heat3 street-pace map)
+"""Where-you-find-trucks heat map -> map tiles (site Map tab + iOS app).   (v2, 12/30/2026)
 
-WHAT IT SHOWS (Alex's rulings, 12/29-12/30):  plain density of YOUR weekday 9am-3pm filings, drawn as a gradient on every street.
-  - 75% your own filings (smoothed 110 m), 25% a land-use guess (industrial / storage / garage floor area share warms an area, housing cools it)
-    from NYC PLUTO tax lots.  Everyone's tickets and DOT truck routes were tried as the prior and dropped (no relation to your pace, see CLAUDE.md).
-  - 'rode through and found little' (long legs between two filings with nothing in between) cools the shade slightly (-0.10 max).
-  - Midtown (13th-60th, river to river) and the rest of the city are scaled SEPARATELY (each to its own 99th percentile) so Midtown's reds do not
-    set the colours of Hunts Point or Flushing.  Every street has a shade; parks/cemeteries are cut out; Staten Island is left out.
-  - One view: weekday 9am-3pm.  No hour slider, no certainty fading, no spots layer (all declined by Alex).
-
-OUTPUT
-  data/map/pace/{z}/{x}/{y}.png      palette PNG tiles (transparent where there is no street): z10-14 city-wide, z15-16 Midtown only
-  data/map/pace_meta.json            when built, counts, parameters, tile ranges (the site reads the Midtown box + zoom limits from here)
-  data/map/pace.pack                 same tiles in one file for the iOS app ("PTL1": u32 count, count x (z,x,y,off,len : u32), then PNG bytes)
-INPUT   tools/cache/sheet_{161715193,1809279047,1576428771}.csv (the three master tabs), optionally the newest nycidlingcomplaints_full_*.csv in
-        ~/Downloads (AT NYC, newer than the sheet copy), tools/cache/cscl.json (centerlines), tools/cache/parks/{parks,cem}.json,
-        tools/cache/pluto_grid.json (python3 tools/pace_tiles.py --download-pluto, needs curl)
-RUN     python3 tools/pace_tiles.py            (about 5 minutes; numpy only)
-After a run copy data/map/pace.pack to TruckNarcAI/TruckNarcAI/Data/pace.pack in the iOS project."""
+WHAT IT SHOWS (Alex's rulings, 12/29-12/30): density of YOUR weekday 9am-3pm filings as a gradient over every street.
+  - 75% your own filings, 25% a land-use guess (industrial / storage / garage space warms, housing cools; NYC PLUTO).  Upper East Side, Upper West Side
+    and Downtown Brooklyn: 45% everyone's tickets.  Midtown (13th-60th) has its own scale.  Springfield Gardens is lifted by hand (Alex's word, not data).
+  - 'rode through and found little' cools the shade slightly.  Parks, cemeteries and water are clear; Staten Island is left out.  One view, see-through.
+HOW (v2): every ~18 m of street gets ONE value, computed once for the whole city: filings within 110 m (avenues full, cross streets 0.45) + 4 x filings on
+  the SAME street (140 m along it).  Holding out Oct-Dec 2026 this predicts later filings better than v1 (57% vs 54.5% on the hottest 1% of streets,
+  log-lik -13.89 vs -14.11; same direction from July).  Caveat: it predicts where he FILES, which includes where he chooses to go.
+  Tiles only draw those values, with fixed constants, so neighbours always agree.  (v1 normalised each chunk to its own maximum = seams and pale strips.)
+OUTPUT  data/map/pace/{z}/{x}/{y}.png (z10-15, whole city), pace_meta.json, pace.pack (iOS: "PTL1", u32 count, count x (z,x,y,off,len u32), PNG bytes)
+INPUT   tools/cache: sheet_*.csv, cscl.json, parks/, boro.json (NYC gthc-hcne), pluto_grid.json (--download-pluto), heat3_tickets.npz; newest ~/Downloads export
+RUN     python3 tools/pace_tiles.py     (~2 min).  Then copy data/map/pace.pack to TruckNarcAI/TruckNarcAI/Data/ in the iOS project."""
 import sys, os, io, csv, json, math, glob, zlib, struct, subprocess, collections as C
 from datetime import datetime, date
 import numpy as np
@@ -30,14 +24,13 @@ MLAT, MLON = 111200.0, 84400.0
 def xy(la, lo): return ((np.asarray(lo) - LON0) * MLON, (np.asarray(la) - LAT0) * MLAT)
 
 # model parameters (see header)
-SIG = 110.0            # smoothing, metres
-W_PRIOR = 0.25         # land-use weight
-PW = 0.5               # value = (filings / zone peak) ** PW
-COLD_MAX = 0.10
+SIG, SIG_ST, K_ST = 110.0, 140.0, 4.0     # area radius, along-street radius, weight of same-street filings
+W_PRIOR, PW, COLD_MAX = 0.25, 0.5, 0.10
+HAND = [(40.6585, -73.7675, 700.0, 0.86)]  # Springfield Gardens
 MIDTOWN = (40.7355, 40.7645, -74.006, -73.965)           # 13th to 60th St, river to river: its own scale
 CITY_BOX = (40.54, 40.92, -74.05, -73.69)                # Staten Island is left out
-MID_BOX = (40.722, 40.778, -74.015, -73.957)             # fine grid + z15/16 tiles
-ZMIN, ZCITY, ZMID = 10, 14, 16
+ZMIN, ZMAX = 10, 15
+RES, PAD = 4.0, 450.0  # drawing grid, margin (both metres)
 HOL = {'2022-11-24','2022-12-26','2023-01-02','2023-01-16','2023-02-20','2023-05-29','2023-06-19','2023-07-04','2023-09-04','2023-11-23','2023-12-25',
        '2024-01-01','2024-01-15','2024-02-19','2024-05-27','2024-06-19','2024-07-04','2024-09-02','2024-11-28','2024-12-25',
        '2025-01-01','2025-01-20','2025-02-17','2025-05-26','2025-06-19','2025-07-04','2025-09-01','2025-11-27','2025-12-25',
@@ -112,17 +105,6 @@ def exposure(recs):
     return np.array(fl), np.array(ex), np.array(pas)
 
 # ---------------------------------------------------------------- map data
-def load_streets():
-    cs = json.load(open(os.path.join(CACHE, 'cscl.json')))
-    segs = []
-    for s in cs:
-        if int(s.get('boroughcode') or 0) == 5: continue
-        nm = (s.get('full_street_name') or '').upper(); bad = any(b in nm for b in BAD)
-        major = any(w in MAJOR for w in nm.replace('.', '').split())
-        for line in s['the_geom']['coordinates']:
-            a = np.array(line); xs, ys = xy(a[:, 1], a[:, 0]); segs.append((xs, ys, bad, 1.0 if major else CROSS_W))
-    return segs
-
 def load_rings():
     out = []
     for p in json.load(open(os.path.join(CACHE, 'parks', 'parks.json'))):
@@ -157,22 +139,25 @@ def blur(a, sig):
     F = np.fft.rfft2(a); F *= np.exp(-2 * math.pi ** 2 * sig ** 2 * (kx ** 2 + ky ** 2))
     return np.maximum(np.fft.irfft2(F, s=a.shape), 0)
 
-def park_mask(rings, H, W, x0, y1, res):
-    mk = np.zeros((H, W), bool)
-    for xs, ys in rings:
-        if (xs.max() - xs.min()) * (ys.max() - ys.min()) < 4e4: continue
-        c0 = max(int((xs.min() - x0) / res) - 1, 0); c1 = min(int((xs.max() - x0) / res) + 2, W)
-        r0 = max(int((y1 - ys.max()) / res) - 1, 0); r1 = min(int((y1 - ys.min()) / res) + 2, H)
-        if c1 <= c0 or r1 <= r0: continue
-        cc, rr = np.meshgrid(np.arange(c0, c1), np.arange(r0, r1))
-        px = x0 + (cc + 0.5) * res; py = y1 - (rr + 0.5) * res
-        inside = np.zeros(px.shape, bool); n = len(xs)
-        for i in range(n):
-            xa, ya, xb, yb = xs[i], ys[i], xs[(i + 1) % n], ys[(i + 1) % n]
-            if ya == yb: continue
-            inside ^= ((ya > py) != (yb > py)) & (px < (xb - xa) * (py - ya) / (yb - ya) + xa)
-        mk[r0:r1, c0:c1] |= inside
-    return mk
+def fill(ring, g, out):
+    """even-odd polygon fill, XORed into out (numpy scanline)"""
+    x, y = ring; r = (g.y1 - y) / g.res - .5; c = (x - g.x0) / g.res - .5
+    r0, r1, c0, c1 = r, np.roll(r, -1), c, np.roll(c, -1); lo, hi = np.minimum(r0, r1), np.maximum(r0, r1); m = (hi > 0) & (lo < g.H) & (r0 != r1)
+    if not m.any(): return
+    r0, r1, c0, c1, lo, hi = r0[m], r1[m], c0[m], c1[m], lo[m], hi[m]
+    a = np.maximum(np.ceil(lo), 0).astype(int); n = np.maximum(np.minimum(np.ceil(hi), g.H).astype(int) - a, 0)
+    e = np.repeat(np.arange(len(n)), n); rr = a[e] + np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)
+    cc = np.clip(np.ceil(c0[e] + (rr - r0[e]) * (c1 - c0)[e] / (r1 - r0)[e]), 0, g.W).astype(int)
+    t = np.bincount(rr * (g.W + 1) + cc, minlength=g.H * (g.W + 1)).reshape(g.H, g.W + 1)
+    out ^= (np.cumsum(t, 1)[:, :g.W] & 1).astype(bool)
+
+def load_land():
+    out = []
+    for b in json.load(open(os.path.join(CACHE, 'boro.json'))):
+        if b['boroname'] == 'Staten Island': continue
+        for pg in b['the_geom']['coordinates']:
+            for r in pg: a = np.array(r); out.append(xy(a[:, 1], a[:, 0]))
+    return out
 
 class Grid:
     def __init__(self, bbox, res):
@@ -195,85 +180,44 @@ def load_all_tickets():
     k = (dow < 5) & (hr >= 9) & (hr < 15) & (day >= start) & (day <= end)
     return xy(z['lat'][m][k], z['lon'][m][k])
 
-def street_rasters(g, streets, rings):
-    dens = np.zeros((g.H, g.W)); mw = np.zeros((g.H, g.W))
-    for xs, ys, bad, wt in streets:
-        if bad: continue
-        if xs.max() < g.x0 or xs.min() > g.x1 or ys.max() < g.y0 or ys.min() > g.y1: continue
-        for a, b, c, d in zip(xs[:-1], ys[:-1], xs[1:], ys[1:]):
-            L = math.hypot(c - a, d - b); n = max(int(L / (g.res * 0.7)), 1); t = np.arange(n + 1) / n
-            r, cc = g.idx(a + (c - a) * t, b + (d - b) * t); ok = (r >= 0) & (r < g.H) & (cc >= 0) & (cc < g.W)
-            np.add.at(dens, (r[ok], cc[ok]), L / (n + 1)); np.add.at(mw, (r[ok], cc[ok]), wt * L / (n + 1))
-    pk = park_mask(rings, g.H, g.W, g.x0, g.y1, g.res)
-    dens[pk] = 0; mw[pk] = 0
-    return dens, mw, pk
-
-def along_streets(g, pts, mwb, sg):
-    """Heat travels along streets, not in circles: points are pulled onto the street raster and spread (normalised convolution) over it only,
-    avenues fully weighted, cross streets at CROSS_W.  A faint round halo is mixed in so a lone filing still reads."""
-    Fr = g.acc(pts[0], pts[1], np.ones(len(pts[0])))
-    snap = blur(Fr, 1.5) * 2 * math.pi * 1.5 ** 2
-    near = snap * mwb / max(mwb.max(), 1e-9)
-    num = blur(near, sg); den = blur(mwb, sg)
-    line = np.where(den > 0.02 * den.max(), num / np.maximum(den, 1e-9), 0) * mwb / max(mwb.max(), 1e-9)
-    halo = blur(Fr, sg) * 2 * math.pi * sg * sg
-    line *= halo.sum() / max(line.sum(), 1e-9)
-    return 0.85 * line + 0.15 * halo
-
-def build_fields(g, fl, pas, streets, rings, pluto, allpts, sig=SIG):
-    sg = sig / g.res
-    dens, mw, pk = street_rasters(g, streets, rings)
-    mwb = blur(mw, 1.2)
-    Fs = along_streets(g, (fl[:, 0], fl[:, 1]), mwb, sg)
-    Cs = along_streets(g, allpts, mwb, sg)
-    Ps = blur(g.acc(pas[:, 0], pas[:, 1], np.ones(len(pas))), 1.5 * sg) * 2 * math.pi * (1.5 * sg) ** 2 / 6.0
-    dsm = blur(dens, 130 / g.res)
-    ref = np.percentile(dsm[dsm > 0], 60) if (dsm > 0).any() else 1
-    cover = np.clip((dsm / ref - 0.12) / 0.35, 0, 1) ** 0.7
-    cover *= 1 - np.clip(blur(pk.astype(float), 60 / g.res) * 1.6, 0, 1)
-    # water stays clear (12/30, "the water south of Manhattan is heated"): nothing is drawn farther than ~75 m from an actual street, so the harbor,
-    # the rivers and the Upper Bay get no glow from the filings (FiDi's) on the shore.
-    sgn = 40.0 / g.res
-    nearst = blur((dens > 0).astype(float), sgn) / (1 / (math.sqrt(2 * math.pi) * sgn))
-    cover *= np.clip((nearst - 0.20) / 0.25, 0, 1)
-    px, py, frw, rsw, lotw = pluto
-    s5 = 500.0 / g.res
-    fr, rs, lot = blur(g.acc(px, py, frw), s5), blur(g.acc(px, py, rsw), s5), blur(g.acc(px, py, lotw), s5)
-    sc = np.log1p(fr / np.maximum(lot, 1) * 5) - 0.6 * np.log1p(rs / np.maximum(lot, 1))
-    return dict(Fs=Fs, Cs=Cs, Ps=Ps, cover=cover, sc=sc)
-
 # areas where Alex wants everyone's tickets to count for more (12/30): Upper East Side, Upper West Side, Downtown Brooklyn.  (lat0, lat1, lon0, lon1)
 OTHERS_BOOST = [(40.762, 40.800, -73.972, -73.940), (40.776, 40.806, -73.992, -73.960), (40.684, 40.706, -74.006, -73.974)]
 BOOST_W = 0.45         # in those areas: 45% everyone's tickets, 45% yours, 10% land use (elsewhere 75% yours, 25% land use)
 
-def boost_weight(g, feather=500.0):
-    X, Y = g.xy_of(); w = np.zeros((g.H, g.W))
-    for box in OTHERS_BOOST:
-        xa, ya = [float(v) for v in xy(box[0], box[2])]; xb, yb = [float(v) for v in xy(box[1], box[3])]
-        w = np.maximum(w, np.clip(1 - np.hypot(np.maximum(np.maximum(xa - X, X - xb), 0), np.maximum(np.maximum(ya - Y, Y - yb), 0)) / feather, 0, 1))
+def boost_weight(X, Y, feather=500.0):
+    w = np.zeros(len(X))
+    for box in OTHERS_BOOST: w = np.maximum(w, zone_weight(X, Y, box, feather))
     return w
 
-def zone_weight(g, box, feather=1200.0):
+def zone_weight(X, Y, box, feather=1200.0):
     xa, ya = [float(v) for v in xy(box[0], box[2])]; xb, yb = [float(v) for v in xy(box[1], box[3])]
-    X, Y = g.xy_of()
     return np.clip(1 - np.hypot(np.maximum(np.maximum(xa - X, X - xb), 0), np.maximum(np.maximum(ya - Y, Y - yb), 0)) / feather, 0, 1)
 
-def value(fields, wz, refs, rank_ref, wb):
-    srt = rank_ref
-    ls = np.clip((np.searchsorted(srt, fields['sc']) / len(srt) - 0.25) / 0.75, 0, 1) ** 1.5
-    ref = wz * refs['core'] + (1 - wz) * refs['outer']
-    vm = np.clip((fields['Fs'] / ref) ** PW, 0, 1)
-    cold = fields['Ps'] / (fields['Ps'] + 2.0 * fields['Fs'] + 0.05)
-    cold = np.clip((fields['Ps'] - 0.45) / 1.0, 0, 1) * cold ** 2 * (1 - np.clip(vm * 4, 0, 1))
-    vc = np.clip((fields['Cs'] / refs['all']) ** PW, 0, 1)
-    base = (1 - W_PRIOR) * vm + W_PRIOR * ls
-    boosted = (1 - BOOST_W) * 0.9 * vm + BOOST_W * vc + (1 - BOOST_W) * 0.1 * ls
-    return (1 - wb) * base + wb * boosted - COLD_MAX * cold
+def wpct(v, w, p): o = np.argsort(v); c = np.cumsum(w[o]); return float(v[o][min(np.searchsorted(c, p / 100 * c[-1]), len(v) - 1)])
+
+def street_values(sx, sy, sk, sw, sm, fl, pas, pluto, allpts):
+    import pace_streets as S
+    near = S.Near(sx, sy); cls = np.where(sm, 1.0, CROSS_W)
+    ev = lambda px, py: S.area(sx, sy, px, py, SIG) * cls + K_ST * S.same_street(sx, sy, sk, near, px, py, SIG_ST)
+    F = ev(fl[:, 0], fl[:, 1]); A = ev(*allpts); Ps = S.area(sx, sy, pas[:, 0], pas[:, 1], 165.0) / 6
+    px, py, frw, rsw, lotw = pluto; g = Grid(CITY_BOX, 25.0); q = lambda w: blur(g.acc(px, py, w), 20.0)
+    lot = q(lotw); sc = np.log1p(q(frw) / np.maximum(lot, 1) * 5) - 0.6 * np.log1p(q(rsw) / np.maximum(lot, 1))
+    r, c = g.idx(sx, sy); sc = sc[np.clip(r, 0, g.H - 1), np.clip(c, 0, g.W - 1)]
+    wz = zone_weight(sx, sy, MIDTOWN); core, outer = wz > .99, wz < .01
+    refs = dict(core=wpct(F[core], sw[core], 99), outer=wpct(F[outer], sw[outer], 99.8), all=wpct(A, sw, 99))
+    ls = np.clip((np.searchsorted(np.sort(sc), sc) / len(sc) - 0.25) / 0.75, 0, 1) ** 1.5
+    ref = wz * refs['core'] + (1 - wz) * refs['outer']; vm = np.clip((F / ref) ** PW, 0, 1); vc = np.clip((A / refs['all']) ** PW, 0, 1)
+    cold = np.clip((Ps - 0.45), 0, 1) * (Ps / (Ps + 2 * F / (1 + K_ST) + .05)) ** 2 * (1 - np.clip(vm * 4, 0, 1))
+    wb = boost_weight(sx, sy)
+    v = (1 - wb) * ((1 - W_PRIOR) * vm + W_PRIOR * ls) + wb * ((1 - BOOST_W) * .9 * vm + BOOST_W * vc + (1 - BOOST_W) * .1 * ls) - COLD_MAX * cold
+    for la, lo, rad, top in HAND:
+        hx, hy = xy(la, lo); v = np.maximum(v, top * np.clip(1.6 - np.hypot(sx - hx, sy - hy) / rad, 0, 1) * np.where(sm, 1, .88))
+    return np.clip(v, 0, 1), refs
 
 # ---------------------------------------------------------------- colours + tiles
 WARM = [(0.0, (47, 100, 160)), (0.12, (120, 170, 205)), (0.26, (240, 236, 185)), (0.42, (254, 204, 92)), (0.60, (253, 141, 60)), (0.80, (227, 26, 28)), (1.0, (102, 0, 20))]
-NV, NA = 48, 4
-ALPHAS = [0.0, 0.14, 0.28, 0.42, 0.56]     # see-through (12/30): the base map must stay readable under blue AND red
+NV, NA = 36, 7
+ALPHAS = [0.56 * i / 7 for i in range(8)]     # see-through (12/30): the base map must stay readable under blue AND red
 def ramp_rgb(v):
     out = np.zeros(v.shape + (3,))
     for (a, ca), (b, cb) in zip(WARM, WARM[1:]):
@@ -295,87 +239,73 @@ def png_palette(idx):
     return (b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 3, 0, 0, 0)) + ch(b'PLTE', bytes(c for p in PLTE for c in p)) +
             ch(b'tRNS', bytes(TRNS)) + ch(b'IDAT', zlib.compress(raw, 9)) + ch(b'IEND', b''))
 
-class Pyr:
-    """value*cover and cover, averaged 2x2 per level (so low zooms do not alias thin streets)"""
-    def __init__(self, g, v, cover):
-        self.g = g; self.res0 = g.res
-        a = np.clip(v, 0, 1) * cover; b = cover.copy(); self.lv = [(a, b)]
-        while min(a.shape) > 64:
-            h, w = (a.shape[0] // 2) * 2, (a.shape[1] // 2) * 2
-            a = a[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3)); b = b[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3)); self.lv.append((a, b))
-    def sample(self, X, Y, mpp):
-        L = int(max(0, min(len(self.lv) - 1, math.floor(math.log2(max(mpp / self.res0, 1e-9)))))); a, b = self.lv[L]; res = self.res0 * 2 ** L
-        fx = (X - self.g.x0) / res - 0.5; fy = (self.g.y1 - Y) / res - 0.5
-        x0 = np.floor(fx).astype(int); y0 = np.floor(fy).astype(int); tx = fx - x0; ty = fy - y0
-        H, W = a.shape
-        def g(arr, yy, xx):
-            ok = (yy >= 0) & (yy < H) & (xx >= 0) & (xx < W)
-            return np.where(ok, arr[np.clip(yy, 0, H - 1), np.clip(xx, 0, W - 1)], 0.0)
-        def bil(arr): return (g(arr, y0, x0) * (1 - tx) * (1 - ty) + g(arr, y0, x0 + 1) * tx * (1 - ty) + g(arr, y0 + 1, x0) * (1 - tx) * ty + g(arr, y0 + 1, x0 + 1) * tx * ty)
-        A, B = bil(a), bil(b)
-        return np.where(B > 1e-4, A / np.maximum(B, 1e-4), 0.0), B
-
-def merc(z, x, y):
-    n = 2.0 ** z; px = (x + (np.arange(256) + 0.5) / 256) / n; py = (y + (np.arange(256) + 0.5) / 256) / n
-    lon = px * 360 - 180; lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * py))))
-    return lon, lat
 def tiles_for(box, z):
-    n = 2 ** z
-    def tx(lo): return int((lo + 180) / 360 * n)
-    def ty(la): return int((1 - math.asinh(math.tan(math.radians(la))) / math.pi) / 2 * n)
+    n = 2 ** z; tx = lambda lo: int((lo + 180) / 360 * n); ty = lambda la: int((1 - math.asinh(math.tan(math.radians(la))) / math.pi) / 2 * n)
     return range(tx(box[2]), tx(box[3]) + 1), range(ty(box[1]), ty(box[0]) + 1)
 
-def render(pyr, z, x, y):
-    lon, lat = merc(z, x, y); X, Y = xy(lat[:, None] * np.ones((1, 256)), lon[None, :] * np.ones((256, 1)))
-    mpp = 156543.03392 * math.cos(math.radians(40.7)) / 2 ** z
-    v, cov = pyr.sample(X, Y, mpp)
-    # cold/blue areas stay faintest, hot areas strongest, but nothing is ever opaque
-    ai = np.clip(np.round(np.clip(cov * (0.45 + 0.55 * np.clip(v * 2.2, 0, 1)), 0, 1) * NA), 0, NA).astype(int)
-    vi = np.clip(np.round(np.clip(v, 0, 1) * (NV - 1)), 0, NV - 1).astype(int)
-    idx = np.where(ai > 0, 1 + vi * NA + (ai - 1), 0).astype(np.uint8)
-    return idx
+G = {}
+def draw(xy14):
+    """one zoom-14 square -> its four zoom-15 tiles as (value x cover, cover)"""
+    x, y = xy14; n = 2.0 ** 14; lat = lambda t: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * t / n)))); lon = lambda t: t / n * 360 - 180
+    pa, po = PAD / MLAT, PAD / MLON; g = Grid((lat(y + 1) - pa, lat(y) + pa, lon(x) - po, lon(x + 1) + po), RES)
+    m = (G['x'] > g.x0) & (G['x'] < g.x1) & (G['y'] > g.y0) & (G['y'] < g.y1)
+    if not m.any(): return xy14, None
+    w, v, px, py = G['w'][m], G['v'][m], G['x'][m], G['y'][m]; D = g.acc(px, py, w); N = g.acc(px, py, w * v)
+    b = lambda a, metres: blur(a, metres / RES)
+    ds = b(D, 9.0); vs = b(N, 9.0) / np.maximum(ds, 1e-9); prof = np.clip(ds * math.sqrt(2 * math.pi) * 9.0 / RES ** 2, 0, 1)       # 1 on a street's centre line, fixed constant
+    d1, d2 = b(D, 45.0), b(D, 140.0); halo = (b(N, 45.0) + .05 * b(N, 140.0)) / np.maximum(d1 + .05 * d2, 1e-9)
+    val = halo * .82 * (1 - prof) + vs * prof
+    land = np.zeros((g.H, g.W), bool); park = np.zeros((g.H, g.W), bool)
+    for r in G['land']: fill(r, g, land)
+    for r in G['rings']:
+        if r[0].max() < g.x0 or r[0].min() > g.x1 or r[1].max() < g.y0 or r[1].min() > g.y1 or np.ptp(r[0]) * np.ptp(r[1]) < 4e4: continue
+        one = np.zeros((g.H, g.W), bool); fill(r, g, one); park |= one
+    reach = np.clip(d2 * math.sqrt(2 * math.pi) * 140.0 / RES ** 2 / .35, 0, 1)            # fades out only ~250 m from the last street (runways, rail yards)
+    cov = b((land & ~park).astype(float), 5.0) * reach; out = []
+    for dx in (0, 1):
+        for dy in (0, 1):
+            n2 = 2.0 ** 15; t = (np.arange(256) + .5) / 256; lo = (2 * x + dx + t) / n2 * 360 - 180; la = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (2 * y + dy + t) / n2))))
+            X, _ = xy(40.0, lo); _, Y = xy(la, -74.0); c = (X - g.x0) / RES - .5; r = (g.y1 - Y) / RES - .5
+            ci, ri = c.astype(int), r.astype(int); cf, rf = (c - ci)[None, :], (r - ri)[:, None]
+            bil = lambda a: (a[np.ix_(ri, ci)] * (1 - cf) + a[np.ix_(ri, ci + 1)] * cf) * (1 - rf) + (a[np.ix_(ri + 1, ci)] * (1 - cf) + a[np.ix_(ri + 1, ci + 1)] * cf) * rf
+            cv = bil(cov); out.append(((2 * x + dx, 2 * y + dy), np.stack([bil(val) * cv, cv]).astype(np.float32)))
+    return xy14, out
+
+def encode(a):
+    cov = a[1]; v = np.where(cov > 1e-3, a[0] / np.maximum(cov, 1e-3), 0)
+    ai = np.clip(np.round(cov * (0.45 + 0.55 * np.clip(v * 2.2, 0, 1)) * NA), 0, NA).astype(int); vi = np.clip(np.round(v * (NV - 1)), 0, NV - 1).astype(int)
+    return np.where(ai > 0, 1 + vi * NA + (ai - 1), 0).astype(np.uint8)
+def enc_png(kv):
+    i = encode(kv[1]); return kv[0], (png_palette(i) if i.any() else None)
 
 def main():
     if '--download-pluto' in sys.argv: return download_pluto()
-    recs = load_filings(); fl, ex, pas = exposure(recs); allpts = load_all_tickets()
-    streets = load_streets(); rings = load_rings(); pluto = load_pluto()
-    print('streets', len(streets), 'park rings', len(rings))
-    city = Grid(CITY_BOX, 14.0)
-    fc = build_fields(city, fl, pas, streets, rings, pluto, allpts)
-    wz = zone_weight(city, MIDTOWN); X, Y = city.xy_of()
-    core = (wz > 0.99) & (fc['cover'] > 0.5); outer = (wz < 0.01) & (fc['cover'] > 0.5)
-    refs = dict(core=float(np.percentile(fc['Fs'][core], 99)), outer=float(np.percentile(fc['Fs'][outer], 99.8)), all=float(np.percentile(fc['Cs'][fc['cover'] > 0.5], 99)))
-    rank_ref = np.sort(fc['sc'][fc['cover'] > 0.5])
-    print('zone peaks (filings within ~110 m): Midtown', round(refs['core'], 1), 'rest of city', round(refs['outer'], 1))
-    vc = value(fc, wz, refs, rank_ref, boost_weight(city))
-    mid = Grid(MID_BOX, 5.0)
-    fm = build_fields(mid, fl, pas, streets, rings, pluto, allpts)
-    vm = value(fm, zone_weight(mid, MIDTOWN), refs, rank_ref, boost_weight(mid))
-    pc, pm = Pyr(city, vc, fc['cover']), Pyr(mid, vm, fm['cover'])
-    os.makedirs(os.path.join(OUT, 'pace'), exist_ok=True)
-    import shutil; shutil.rmtree(os.path.join(OUT, 'pace')); os.makedirs(os.path.join(OUT, 'pace'))
-    pack = []; counts = C.Counter()
-    def emit(z, x, y, idx):
-        if not idx.any(): return
-        data = png_palette(idx); d = os.path.join(OUT, 'pace', str(z), str(x)); os.makedirs(d, exist_ok=True)
-        open(os.path.join(d, f'{y}.png'), 'wb').write(data); pack.append((z, x, y, data)); counts[z] += 1
-    for z in range(ZMIN, ZCITY + 1):
-        xs, ys = tiles_for(CITY_BOX, z)
-        for x in xs:
-            for y in ys: emit(z, x, y, render(pc, z, x, y))
-    for z in range(ZCITY + 1, ZMID + 1):
-        xs, ys = tiles_for(MID_BOX, z)
-        for x in xs:
-            for y in ys: emit(z, x, y, render(pm, z, x, y))
-    print('tiles per zoom', dict(sorted(counts.items())), 'total', len(pack))
-    blob = b''; ent = b''; off = 0
-    for z, x, y, data in pack:
-        ent += struct.pack('<IIIII', z, x, y, off, len(data)); blob += data; off += len(data)
-    open(os.path.join(OUT, 'pace.pack'), 'wb').write(b'PTL1' + struct.pack('<I', len(pack)) + ent + blob)
-    meta = dict(built=date.today().isoformat(), filings=int(len(fl)), through=max(r[0] for r in recs).date().isoformat(), sigma_m=SIG, prior_weight=W_PRIOR,
-                zmin=ZMIN, zcity=ZCITY, zmid=ZMID, mid_box=list(MID_BOX), city_box=list(CITY_BOX), midtown=list(MIDTOWN), tiles=dict(counts),
-                zone_peaks=refs, window='weekdays 9am-3pm', bytes=int(sum(len(p[3]) for p in pack)))
-    json.dump(meta, open(os.path.join(OUT, 'pace_meta.json'), 'w'), indent=1)
-    print('wrote data/map/pace/, pace.pack (%d KB), pace_meta.json' % (os.path.getsize(os.path.join(OUT, 'pace.pack')) // 1024))
+    import pace_streets as S, multiprocessing as mp, shutil
+    recs = load_filings(); fl, ex, pas = exposure(recs); sx, sy, sk, sw, sm, dx, dy = S.samples()
+    v, refs = street_values(sx, sy, sk, sw, sm, fl, pas, load_pluto(), load_all_tickets()); print('street values done', refs, flush=True)
+    np.savez(os.path.join(CACHE, 'pace_values.npz'), x=sx, y=sy, w=sw, v=v, major=sm)
+    G.update(x=dx, y=dy, w=np.repeat(sw / S.SUB, S.SUB), v=np.repeat(v, S.SUB), land=load_land(), rings=load_rings())
+    xs, ys = tiles_for(CITY_BOX, 14); lv = {}; pack = []; counts = C.Counter()
+    with mp.get_context('fork').Pool(5) as pool:
+        for _, out in pool.imap_unordered(draw, [(x, y) for x in xs for y in ys], 4):
+            for k, a in out or []:
+                if a[1].max() > .02: lv[k] = a
+        print('drawn', len(lv), flush=True)
+        shutil.rmtree(os.path.join(OUT, 'pace'), ignore_errors=True)
+        for z in range(ZMAX, ZMIN - 1, -1):                       # lower zooms are averages of the zoom above: nothing to disagree about
+            for (x, y), data in pool.imap(enc_png, sorted(lv.items(), key=lambda t: t[0]), 8):
+                if data is None: continue
+                d = os.path.join(OUT, 'pace', str(z), str(x)); os.makedirs(d, exist_ok=True); open(os.path.join(d, f'{y}.png'), 'wb').write(data); pack.append((z, x, y, data)); counts[z] += 1
+            up = {}
+            for (x, y), a in lv.items():
+                t = up.setdefault((x // 2, y // 2), np.zeros((2, 256, 256), np.float32)); r, c = (y % 2) * 128, (x % 2) * 128
+                t[:, r:r + 128, c:c + 128] = a.reshape(2, 128, 2, 128, 2).mean((2, 4))
+            lv = up
+    pack.sort(key=lambda t: t[:3]); ent = b''; off = 0
+    for z, x, y, data in pack: ent += struct.pack('<IIIII', z, x, y, off, len(data)); off += len(data)
+    open(os.path.join(OUT, 'pace.pack'), 'wb').write(b'PTL1' + struct.pack('<I', len(pack)) + ent + b''.join(p[3] for p in pack))
+    meta = dict(built=date.today().isoformat(), filings=int(len(fl)), through=max(r[0] for r in recs).date().isoformat(), sigma_m=SIG, prior_weight=W_PRIOR, zmin=ZMIN, zmax=ZMAX,
+                city_box=list(CITY_BOX), midtown=list(MIDTOWN), tiles=dict(sorted(counts.items())), zone_peaks=refs, window='weekdays 9am-3pm', bytes=off)
+    json.dump(meta, open(os.path.join(OUT, 'pace_meta.json'), 'w'), indent=1); print('tiles', meta['tiles'], 'pack', off // 1024, 'KB')
 
 if __name__ == '__main__': main()

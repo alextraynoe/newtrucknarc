@@ -13,3 +13,11 @@ mascot_art_prompt.md
 mascot_slogans_prompt.md
 tests/app.js
 /tests/*
+
+# the page itself is private: the repo holds only site.enc (tools/site_build.js)
+site/app.html
+# plain heat map tiles stay here; the site reads the encrypted pack in data/map/x/
+data/map/pace/
+data/map/pace.pack
+tools/__pycache__/
+model/__pycache__/

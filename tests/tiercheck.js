@@ -6,7 +6,7 @@
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
 
-const html = fs.readFileSync('index.html', 'utf8');
+const html = fs.readFileSync('site/app.html', 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 
 let fails = 0;
